@@ -1,0 +1,38 @@
+{
+  "name": "hausragen-backend",
+  "version": "2.0.0",
+  "description": "HausRAGen Smart Home Automation Backend",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "nodemon server.js",
+    "pm2:start": "pm2 start ecosystem.config.js",
+    "pm2:stop": "pm2 stop hausragen-backend",
+    "pm2:restart": "pm2 restart hausragen-backend",
+    "pm2:logs": "pm2 logs hausragen-backend",
+    "pm2:monit": "pm2 monit"
+  },
+  "keywords": [
+    "smart-home",
+    "automation",
+    "home-assistant",
+    "iot",
+    "hausragen"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.18.2",
+    "multer": "^1.4.5-lts.1",
+    "cors": "^2.8.5",
+    "axios": "^1.6.0",
+    "dotenv": "^16.3.1"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.1"
+  },
+  "engines": {
+    "node": ">=14.0.0",
+    "npm": ">=6.0.0"
+  }
+}

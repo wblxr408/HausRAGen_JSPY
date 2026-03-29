@@ -1,0 +1,19 @@
+# HausRAGen Python ML Dependencies
+# Environment: conda used_pytorch (Python in that env)
+#
+# Install with:
+#   conda activate used_pytorch
+#   pip install -r requirements.txt
+
+# Core ML framework (already in used_pytorch env)
+# torch>=2.0.0
+
+# Sentence embeddings (all-MiniLM-L6-v2 for code retrieval)
+sentence-transformers>=3.0.0
+
+# Flask HTTP API
+flask>=3.0.0
+flask-cors>=4.0.0
+
+# Utilities
+regex>=2023.0.0

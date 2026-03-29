@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HausRAGen · RAG Enhanced Workspace</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/rag-enhanced.css">
+</head>
+<body class="rag-embedded">
+    <!-- 嵌入 index 时使用：无左侧重复栏，系统概览与快捷入口收拢到顶部横栏（右侧为工具与示例） -->
+    <div class="container container--embedded">
+        <main class="main-content main-content--embedded">
+            <header class="enhanced-shell-header" aria-label="增强工作台顶栏">
+                <div class="header-zone header-zone--logo">
+                    <h2 class="enhanced-title">增强工作台</h2>
+                    <span id="connectionStatus" class="connection-status status-pending">● 检查连接</span>
+                    <div id="statusBanner" class="status-banner is-pending">
+                        <span class="status-dot"></span>
+                        <span class="status-text">正在检查系统状态</span>
+                    </div>
+                </div>
+
+                <div class="header-zone header-zone--modules">
+                    <div class="module-strip">
+                        <span class="module-pill" title="RAG 检索器"><span class="module-pill-k">RAG</span> <span id="ragModuleStatus">-</span></span>
+                        <span class="module-pill" title="代码检查器"><span class="module-pill-k">检查</span> <span id="checkerModuleStatus">-</span></span>
+                        <span class="module-pill" title="代码生成器"><span class="module-pill-k">生成</span> <span id="generatorModuleStatus">-</span></span>
+                        <span class="module-pill" title="压缩增强器"><span class="module-pill-k">压缩</span> <span id="compressorModuleStatus">-</span></span>
+                        <span class="module-pill module-pill--accent" title="TAP 规则数量"><span class="module-pill-k">规则</span> <span id="rulesMetric">-</span></span>
+                    </div>
+                    <div class="hero-metrics-inline">
+                        <span class="hero-metric"><span class="hero-metric-l">系统</span> <strong id="heroReadyMetric">检查中</strong></span>
+                        <span class="hero-metric"><span class="hero-metric-l">模式</span> <strong id="heroModeMetric">Enhanced</strong></span>
+                        <span class="hero-metric"><span class="hero-metric-l">规则</span> <strong id="heroRulesMetric">-</strong></span>
+                        <span class="hero-metric"><span class="hero-metric-l">压缩</span> <strong id="heroCompressorMetric">-</strong></span>
+                    </div>
+                </div>
+
+                <div class="header-zone header-zone--tools">
+                    <div class="toolbar-cluster" role="toolbar" aria-label="快捷操作">
+                        <button id="refreshStatusBtn" class="toolbar-icon-btn" type="button" title="刷新状态">
+                            <span class="toolbar-icon-btn__glyph" aria-hidden="true">↻</span>
+                        </button>
+                        <span class="toolbar-cluster__sep" aria-hidden="true"></span>
+                        <button id="showStatsBtn" class="toolbar-pill-btn" type="button">统计</button>
+                        <button id="showConfigBtn" class="toolbar-pill-btn" type="button">配置</button>
+                        <button id="jumpRulesBtn" class="toolbar-pill-btn" type="button">规则库</button>
+                        <button id="fillCompressSampleBtn" class="toolbar-pill-btn toolbar-pill-btn--accent" type="button">压缩示例</button>
+                    </div>
+                </div>
+
+                <aside class="header-zone header-zone--examples example-queries-panel" aria-label="示例查询">
+                    <div class="example-queries-grid">
+                        <button class="example-tile" data-example-target="search" data-example-value="早上7点打开卧室灯和空调" type="button">
+                            <span class="example-tile__kicker">检索</span>
+                            <span class="example-tile__text">早间卧室灯与空调</span>
+                        </button>
+                        <button class="example-tile" data-example-target="search" data-example-value="温度高于26度时打开空调并降低到24度" type="button">
+                            <span class="example-tile__kicker">检索</span>
+                            <span class="example-tile__text">高温自动开空调</span>
+                        </button>
+                        <button class="example-tile" data-example-target="generate" data-example-value="检测到门打开时，打开玄关灯并发送通知" type="button">
+                            <span class="example-tile__kicker">生成</span>
+                            <span class="example-tile__text">门开 → 玄关灯与通知</span>
+                        </button>
+                        <button class="example-tile" data-example-target="generate" data-example-value="晚上10点自动关闭客厅灯和窗帘" type="button">
+                            <span class="example-tile__kicker">生成</span>
+                            <span class="example-tile__text">晚间客厅关灯与窗帘</span>
+                        </button>
+                    </div>
+                </aside>
+            </header>
+
+            <div class="workbench-body">
+            <div class="view-toggle rag-tab-toggle" role="tablist" aria-label="功能切换">
+                <button class="view-btn active" data-tab="search" type="button">智能检索</button>
+                <button class="view-btn" data-tab="check" type="button">代码检查</button>
+                <button class="view-btn" data-tab="generate" type="button">场景生成</button>
+                <button class="view-btn" data-tab="compress" type="button">代码压缩</button>
+                <button class="view-btn" data-tab="rules" type="button">规则浏览</button>
+            </div>
+
+            <section class="tab-panel is-active" data-tab-panel="search">
+                <div class="panel-grid two-column">
+                    <article class="content-card">
+                        <div class="card-heading">
+                            <div>
+                                <p class="card-kicker">Enhanced Retrieval</p>
+                                <h3>输入场景描述</h3>
+                            </div>
+                        </div>
+
+                        <textarea id="searchQuery" class="panel-textarea" rows="5" placeholder="例如：早上7点打开卧室灯和空调"></textarea>
+
+                        <div class="form-row">
+                            <label class="field">
+                                <span>检索数量</span>
+                                <input id="searchTopK" type="number" min="1" max="10" value="3">
+                            </label>
+                            <label class="field">
+                                <span>相似度阈值</span>
+                                <input id="searchMinSimilarity" type="number" min="0" max="1" step="0.1" value="0.3">
+                            </label>
+                        </div>
+
+                        <div class="button-row button-row--with-segment">
+                            <div class="view-toggle rag-inline-toggle" role="group" aria-label="检索与分析">
+                                <button id="runSearchBtn" class="view-btn active" type="button">增强检索</button>
+                                <button id="runAnalyzeBtn" class="view-btn" type="button">分析查询</button>
+                            </div>
+                            <button id="fillSearchSampleBtn" class="secondary-btn" type="button">填充示例</button>
+                        </div>
+                    </article>
+
+                    <article class="content-card">
+                        <div class="card-heading">
+                            <div>
+                                <p class="card-kicker">Query Breakdown</p>
+                                <h3>查询分析</h3>
+                            </div>
+                        </div>
+
+                        <div id="analysisPanel" class="placeholder-box">
+                            点击“分析查询”后，这里会展示关键词、设备类型和 API 提示。
+                        </div>
+                    </article>
+                </div>
+
+                <article class="content-card">
+                    <div class="card-heading">
+                        <div>
+                            <p class="card-kicker">Results</p>
+                            <h3>检索结果</h3>
+                        </div>
+                    </div>
+
+                    <div id="searchResults" class="placeholder-box">
+                        输入查询后开始检索，结果会在这里展示。
+                    </div>
+                </article>
+            </section>
+
+            <section class="tab-panel" data-tab-panel="check">
+                <div class="panel-grid two-column">
+                    <article class="content-card">
+                        <div class="card-heading">
+                            <div>
+                                <p class="card-kicker">Code Validation</p>
+                                <h3>TAP 代码检查</h3>
+                            </div>
+                        </div>
+
+                        <textarea id="codeInput" class="panel-textarea code-textarea" rows="16" placeholder="粘贴待检查的 TAP/YAML 代码"></textarea>
+
+                        <div class="button-row">
+                            <button id="checkCodeBtn" class="primary-btn" type="button">检查代码</button>
+                            <button id="fillCheckSampleBtn" class="secondary-btn" type="button">填充示例</button>
+                            <button id="clearCodeBtn" class="secondary-btn" type="button">清空</button>
+                        </div>
+                    </article>
+
+                    <article class="content-card">
+                        <div class="card-heading">
+                            <div>
+                                <p class="card-kicker">Validation Output</p>
+                                <h3>检查结果</h3>
+                            </div>
+                        </div>
+
+                        <div id="checkResults" class="placeholder-box">
+                            运行检查后，这里会显示错误、警告、自动修复情况和修正后的代码。
+                        </div>
+                    </article>
+                </div>
+            </section>
+
+            <section class="tab-panel" data-tab-panel="generate">
+                <div class="panel-grid two-column">
+                    <article class="content-card">
+                        <div class="card-heading">
+                            <div>
+                                <p class="card-kicker">Rule-Based Generation</p>
+                                <h3>场景生成</h3>
+                            </div>
+                        </div>
+
+                        <textarea id="scenarioInput" class="panel-textarea" rows="7" placeholder="例如：检测到门打开时，打开走廊灯光并发送通知"></textarea>
+
+                        <div class="button-row">
+                            <button id="generateCodeBtn" class="primary-btn" type="button">生成代码</button>
+                            <button id="fillGenerateSampleBtn" class="secondary-btn" type="button">填充示例</button>
+                        </div>
+                    </article>
+
+                    <article class="content-card">
+                        <div class="card-heading">
+                            <div>
+                                <p class="card-kicker">Generation Output</p>
+                                <h3>生成结果</h3>
+                            </div>
+                        </div>
+
+                        <div id="generateResults" class="placeholder-box">
+                            这里会展示选中的规则、置信度、匹配结果和生成后的代码。
+                        </div>
+                    </article>
+                </div>
+            </section>
+
+            <section class="tab-panel" data-tab-panel="compress">
+                <div class="panel-grid two-column">
+                    <article class="content-card">
+                        <div class="card-heading">
+                            <div>
+                                <p class="card-kicker">Compression</p>
+                                <h3>代码压缩与提示词增强</h3>
+                            </div>
+                        </div>
+
+                        <textarea id="compressInput" class="panel-textarea code-textarea" rows="16" placeholder="粘贴要压缩的 TAP 代码"></textarea>
+
+                        <div class="option-row">
+                            <label class="toggle-field">
+                                <input id="aggressiveMode" type="checkbox" checked>
+                                <span>激进压缩模式</span>
+                            </label>
+                            <label class="toggle-field">
+                                <input id="protectIdentifiers" type="checkbox" checked>
+                                <span>保护标识符</span>
+                            </label>
+                        </div>
+
+                        <div class="button-row">
+                            <button id="compressCodeBtn" class="primary-btn" type="button">压缩代码</button>
+                            <button id="buildPromptBtn" class="secondary-btn" type="button">构建增强提示词</button>
+                            <button id="clearCompressBtn" class="secondary-btn" type="button">清空</button>
+                        </div>
+                    </article>
+
+                    <article class="content-card">
+                        <div class="card-heading">
+                            <div>
+                                <p class="card-kicker">Compression Output</p>
+                                <h3>压缩结果</h3>
+                            </div>
+                        </div>
+
+                        <div id="compressResults" class="placeholder-box">
+                            压缩后的代码、提示词和统计信息会显示在这里。
+                        </div>
+                        <div id="compressionStats" class="inline-stats"></div>
+                    </article>
+                </div>
+            </section>
+
+            <section class="tab-panel" data-tab-panel="rules">
+                <article class="content-card">
+                    <div class="card-heading">
+                        <div>
+                            <p class="card-kicker">Rule Library</p>
+                            <h3>TAP 规则浏览</h3>
+                        </div>
+                    </div>
+
+                    <div class="form-row rules-toolbar">
+                        <label class="field">
+                            <span>规则分类</span>
+                            <select id="ruleCategory">
+                                <option value="">全部</option>
+                            </select>
+                        </label>
+                        <label class="field field-grow">
+                            <span>关键词筛选</span>
+                            <input id="ruleKeyword" type="text" placeholder="输入关键词过滤规则名称或描述">
+                        </label>
+                        <button id="refreshRulesBtn" class="secondary-btn" type="button">刷新规则</button>
+                    </div>
+
+                    <div id="rulesList" class="rules-grid">
+                        <div class="placeholder-box">规则库加载后会显示在这里。</div>
+                    </div>
+                </article>
+            </section>
+            </div>
+        </main>
+    </div>
+
+    <div id="statsModal" class="modal" hidden>
+        <div class="modal-card">
+            <div class="modal-header">
+                <div>
+                    <p class="card-kicker">Metrics</p>
+                    <h3>增强系统统计</h3>
+                </div>
+                <button class="modal-close" data-close-modal="statsModal" type="button">关闭</button>
+            </div>
+            <div id="statsModalContent" class="modal-body">加载中...</div>
+        </div>
+    </div>
+
+    <div id="configModal" class="modal" hidden>
+        <div class="modal-card">
+            <div class="modal-header">
+                <div>
+                    <p class="card-kicker">Configuration</p>
+                    <h3>增强检索配置</h3>
+                </div>
+                <button class="modal-close" data-close-modal="configModal" type="button">关闭</button>
+            </div>
+            <div class="modal-body">
+                <div class="config-grid">
+                    <label class="slider-field">
+                        <span>关键词权重</span>
+                        <input id="keywordWeight" type="range" min="0" max="1" step="0.1" value="0.3">
+                        <strong id="keywordWeightValue">0.3</strong>
+                    </label>
+                    <label class="slider-field">
+                        <span>语义权重</span>
+                        <input id="semanticWeight" type="range" min="0" max="1" step="0.1" value="0.4">
+                        <strong id="semanticWeightValue">0.4</strong>
+                    </label>
+                    <label class="slider-field">
+                        <span>设备上下文权重</span>
+                        <input id="deviceWeight" type="range" min="0" max="1" step="0.1" value="0.3">
+                        <strong id="deviceWeightValue">0.3</strong>
+                    </label>
+                </div>
+
+                <p class="config-total">当前三项权重总和：<strong id="totalWeight">1.0</strong></p>
+
+                <div class="toggle-list">
+                    <label class="toggle-field">
+                        <input id="useAPIAnchors" type="checkbox" checked>
+                        <span>使用 API 锚点</span>
+                    </label>
+                    <label class="toggle-field">
+                        <input id="useKeywordFiltering" type="checkbox" checked>
+                        <span>使用关键词过滤</span>
+                    </label>
+                    <label class="toggle-field">
+                        <input id="useDeviceContext" type="checkbox" checked>
+                        <span>使用设备上下文</span>
+                    </label>
+                </div>
+
+                <div class="button-row">
+                    <button id="saveConfigBtn" class="primary-btn" type="button">保存配置</button>
+                    <button class="secondary-btn" data-close-modal="configModal" type="button">取消</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+    <script src="js/rag-enhanced.js"></script>
+</body>
+</html>

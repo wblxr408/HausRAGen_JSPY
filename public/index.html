@@ -1,0 +1,4350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HausRAGen - Smart Home Automation Assistant</title>
+    <script defer crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script defer crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script defer src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+/* =========================================================
+   0) Reset + Base
+========================================================= */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: #f5f5f7;
+            height: 100vh;
+            overflow: hidden;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+body.resizing{
+    cursor: col-resize;
+    user-select: none;
+}
+
+body.app-booting {
+    overflow: hidden;
+}
+
+#root {
+    height: 100vh;
+}
+
+#root.app-hidden {
+    display: none;
+}
+
+.boot-screen {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 32px;
+    background: #f5f5f7;
+}
+
+.boot-screen[hidden] {
+    display: none;
+}
+
+.boot-card {
+    width: min(720px, 100%);
+    background: rgba(255, 255, 255, 0.94);
+    border: 1px solid rgba(229, 229, 231, 0.9);
+    border-radius: 24px;
+    box-shadow: 0 24px 80px rgba(15, 23, 42, 0.08);
+    padding: 32px;
+}
+
+.boot-header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.boot-logo {
+    width: 58px;
+    height: 58px;
+    border-radius: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 28px;
+    color: #1d1d1f;
+    background: #ffffff;
+    border: 1px solid #e5e5e7;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.08);
+}
+
+.boot-title {
+    font-size: 28px;
+    font-weight: 700;
+    color: #111827;
+    letter-spacing: -0.04em;
+}
+
+.boot-subtitle {
+    font-size: 14px;
+    color: #6b7280;
+    margin-top: 4px;
+}
+
+.boot-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.boot-tile {
+    border-radius: 16px;
+    background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+    border: 1px solid #e5e7eb;
+    padding: 16px;
+}
+
+.boot-tile-label {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #6b7280;
+    margin-bottom: 10px;
+}
+
+.boot-skeleton {
+    height: 12px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #edf2f7 0%, #f8fafc 45%, #edf2f7 100%);
+    background-size: 220% 100%;
+    animation: bootShimmer 1.6s linear infinite;
+}
+
+.boot-skeleton + .boot-skeleton {
+    margin-top: 10px;
+}
+
+.boot-skeleton.short {
+    width: 58%;
+}
+
+.boot-skeleton.medium {
+    width: 76%;
+}
+
+.boot-note {
+    margin-top: 18px;
+    font-size: 13px;
+    color: #6b7280;
+}
+
+@keyframes bootShimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+}
+
+/* =========================================================
+   1) Base Layout (Original)
+========================================================= */
+        .container {
+            display: flex;
+            height: 100vh;
+    position: relative;
+        }
+
+        .sidebar {
+    width: 420px;
+            background: white;
+            border-right: 1px solid #e5e5e7;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+    transition: width 0.3s cubic-bezier(0.4,0,0.2,1);
+    position: relative;
+    flex-shrink: 0;
+    min-width: 150px;
+    max-width: 600px;
+    overflow-x: auto;
+    overflow-y: auto;
+}
+
+.sidebar.collapsed{
+    width: 60px ;
+    min-width: 60px;
+    overflow: hidden;
+    border-right: 1px solid #e5e5e7;
+    background: #f5f5f7;
+}
+
+.sidebar.expanded{
+    width: 420px;
+}
+
+.toggle-sidebar-btn{
+    position: absolute;
+    top: 24px;
+    left: auto;
+    right: 16px;
+    width: 32px;
+    height: 32px;
+    background: white;
+    border: 1px solid #e5e5e7;
+    border-radius: 50%;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    z-index: 1000;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1) ;
+    transition: all 0.2s;
+}
+
+.toggle-sidebar-btn:hover{
+    background: #f5f5f7;
+    transform: scale(1.1);
+    border-color: #1d1d1f;
+    box-shadow: 0 2px 8px rgba(29, 29, 31, 0.15);
+}
+
+.sidebar.collapsed .toggle-sidebar-btn{
+    position: relative;
+    top: auto;
+    left: auto;
+    right: auto;
+    width: 32px;
+    height: 32px;
+    display: block;
+    margin: 16px auto;
+    background: #1d1d1f;
+    color: white;
+    border: none;
+    box-shadow: 0 2px 8px rgba(29, 29, 31, 0.3);
+}
+
+.sidebar.collapsed .toggle-sidebar-btn:hover{
+    background: #1d1d1f;
+    transform: scale(1.1);
+    box-shadow: 0 4px 12px rgba(29, 29, 31, 0.4);
+}
+
+.sidebar.collapsed .sidebar-section,
+.sidebar.collapsed .logo-text,
+.sidebar.collapsed .connection-status,
+.sidebar.collapsed .logo-container > *:not(.logo),
+.sidebar.collapsed .menu-item > span:not(.menu-icon),
+.sidebar.collapsed .menu-item > span:last-child,
+.sidebar.collapsed .upload-desc,
+.sidebar.collapsed .section-title h2,
+.sidebar.collapsed .section-title span:not(.menu-icon),
+.sidebar.collapsed .upload-btn span,
+.sidebar.collapsed .view-toggle,
+.sidebar.collapsed .floor-plan-preview,
+.sidebar.collapsed .devices-list,
+.sidebar.collapsed .room-title,
+.sidebar.collapsed .device-item-name,
+.sidebar.collapsed .device-item-type,
+.sidebar.collapsed .select-box,
+.sidebar.collapsed .saved-items-list,
+.sidebar.collapsed .saved-items-label,
+.sidebar.collapsed .saved-item,
+.sidebar.collapsed .device-editor,
+.sidebar.collapsed .inline-edit-hint {
+    display: none !important;
+}
+
+/* 折叠时居中显示图标 */
+.sidebar.collapsed .menu-item {
+    justify-content: center;
+    padding: 12px 0;
+}
+
+/* 折叠时的Logo */
+.sidebar.collapsed .logo-container {
+    justify-content: center;
+}
+
+.sidebar.collapsed .logo {
+    width: 36px;
+    height: 36px;
+    font-size: 18px;
+    margin: 0 auto;
+}
+
+.toggle-sidebar-btn::before{
+    content: "<";
+    font-weight: 600;
+}
+
+.sidebar.collapsed .toggle-sidebar-btn::before{
+    content: ">";
+}
+
+.sidebar.collapsed .logo-container,
+.sidebar.collapsed .connection-status,
+.sidebar.collapsed .sidebar-section,
+.sidebar.collapsed .logo-text{
+    display: block;
+    opacity: 1;
+    visibility: visible;
+        }
+
+        .logo-section {
+            padding: 24px 20px;
+            border-bottom: 1px solid #e5e5e7;
+        }
+
+        .logo-container {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 4px;
+        }
+
+        .logo {
+            width: 48px;
+            height: 48px;
+    background: #ffffff;
+    border: 1px solid #e5e5e7;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+        }
+
+        .logo-text h1 {
+            font-size: 24px;
+            font-weight: 700;
+            color: #1d1d1f;
+            letter-spacing: -0.5px;
+        }
+
+        .logo-text p {
+            font-size: 13px;
+            color: #86868b;
+            margin-top: 2px;
+            font-weight: 400;
+        }
+
+        .sidebar-section {
+            padding: 20px;
+            border-bottom: 1px solid #e5e5e7;
+        }
+
+        .section-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #1d1d1f;
+            margin-bottom: 12px;
+            letter-spacing: -0.2px;
+        }
+
+        .select-box {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #d2d2d7;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            background: white;
+            cursor: pointer;
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg width='12' height='8' viewBox='0 0 12 8' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1.5L6 6.5L11 1.5' stroke='%23666' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 12px center;
+        }
+
+        .stats-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 14px;
+        }
+
+        .stat-label {
+            color: #86868b;
+            font-weight: 400;
+        }
+
+        .stat-value {
+            color: #1d1d1f;
+            font-weight: 600;
+            letter-spacing: -0.2px;
+        }
+
+        .menu-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 0;
+            cursor: pointer;
+            color: #1d1d1f;
+            font-size: 14px;
+            font-weight: 500;
+            transition: color 0.2s;
+        }
+
+        .menu-item:hover {
+    color: #1d1d1f;
+        }
+
+        .menu-icon {
+            font-size: 18px;
+            margin-right: 8px;
+        }
+
+        .upload-section {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-top: 12px;
+        }
+
+        .upload-btn {
+            padding: 12px;
+            border: 2px dashed #d2d2d7;
+            border-radius: 8px;
+            background: #f9f9fb;
+            color: #86868b;
+            font-size: 13px;
+            font-weight: 500;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            position: relative;
+        }
+
+        .upload-btn input {
+            position: absolute;
+            opacity: 0;
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            pointer-events: none;
+        }
+
+        .upload-btn:hover:not(.disabled) {
+    border-color: #1d1d1f;
+    background: #f0f0f5;
+    color: #1d1d1f;
+        }
+
+        .upload-btn.disabled {
+            cursor: not-allowed;
+            opacity: 0.6;
+            background: #f5f5f7;
+        }
+
+        .upload-btn.uploading {
+    border-color: #1d1d1f;
+    background: #f0f0f5;
+    color: #1d1d1f;
+            cursor: wait;
+        }
+
+        .upload-desc {
+            font-size: 12px;
+            color: #86868b;
+            line-height: 1.5;
+            margin-top: 8px;
+            font-weight: 400;
+        }
+
+        .floor-plan-preview {
+            margin-top: 16px;
+            border: 1px solid #e5e5e7;
+            border-radius: 8px;
+            overflow: hidden;
+            background: #fafafa;
+        }
+
+        .floor-plan-canvas {
+            width: 100%;
+    height: 200px;
+            position: relative;
+            background: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .floor-plan-canvas.empty {
+            color: #9ca3af;
+            font-size: 13px;
+        }
+
+        .floor-plan-canvas svg {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        .floor-plan-canvas img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        .device-marker {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+    background: #1d1d1f;
+            border: 2px solid white;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+            transition: all 0.2s;
+            z-index: 10;
+        }
+
+        .device-marker:hover {
+            width: 24px;
+            height: 24px;
+    box-shadow: 0 4px 12px rgba(29, 29, 31, 0.4);
+            z-index: 100;
+        }
+
+        .device-label {
+            position: absolute;
+            background: white;
+            padding: 6px 10px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 500;
+            white-space: nowrap;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            transform: translateX(-50%);
+            bottom: -30px;
+            left: 50%;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s, bottom 0.2s;
+            z-index: 1000;
+            border: 1px solid #e5e5e7;
+        }
+
+        .device-marker:hover + .device-label {
+            opacity: 1;
+            bottom: -35px;
+        }
+
+        .devices-list {
+            margin-top: 16px;
+            max-height: 300px;
+            overflow-y: auto;
+            background: #fafafa;
+            border: 1px solid #e5e5e7;
+            border-radius: 8px;
+            padding: 12px;
+        }
+
+        .room-group {
+            margin-bottom: 16px;
+        }
+
+        .room-group:last-child {
+            margin-bottom: 0;
+        }
+
+        .room-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #1d1d1f;
+            margin-bottom: 8px;
+            padding: 6px 8px;
+            background: white;
+            border-radius: 6px;
+    border-left: 3px solid #1d1d1f;
+        }
+
+        .device-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 8px;
+            margin-bottom: 4px;
+            background: white;
+            border-radius: 4px;
+            font-size: 12px;
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+
+        .device-item:hover {
+    background: #f0f0f5;
+            transform: translateX(4px);
+        }
+
+        .device-item-icon {
+            font-size: 14px;
+            width: 20px;
+            text-align: center;
+        }
+
+        .device-item-name {
+            flex: 1;
+            color: #1d1d1f;
+            font-weight: 500;
+        }
+
+        .device-item-type {
+            color: #86868b;
+            font-size: 11px;
+        }
+
+        .view-toggle {
+            display: flex;
+            gap: 8px;
+            margin-top: 12px;
+        }
+
+        .view-btn {
+            flex: 1;
+            padding: 8px;
+            border: 1px solid #d2d2d7;
+            background: white;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            color: #86868b;
+        }
+
+        .view-btn.active {
+    background: #1d1d1f;
+            color: white;
+    border-color: #1d1d1f;
+        }
+
+        .view-btn:hover:not(.active) {
+    border-color: #1d1d1f;
+    color: #1d1d1f;
+        }
+
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: #fafafa;
+    position: relative;
+        }
+
+        .header {
+            background: white;
+            padding: 24px 32px;
+            border-bottom: 1px solid #e5e5e7;
+
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+
+    transition: padding 0.4s ease,background 0.4s ease;
+}
+
+.header.compact{
+    padding: 12px 20px;
+    background: rgba(255,255,255,0.95);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid #e5e5e7;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.header.compact h2{
+    font-size: 16px;
+    margin: 0;
+    letter-spacing: -0.3px;
+}
+
+.header.compact p{
+    display: none;
+}
+
+.header-left{
+    display: flex;
+    flex-direction: column;
+}
+
+.header.compact .header-left{
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+}
+
+.header-right{
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.header-label{
+    font-size: 12px;
+    color: #86868b;
+    font-weight: 500;
+}
+
+.select-box--sm{
+    width: auto;
+    min-width: 140px;
+    padding: 8px 34px 8px 12px;
+    font-size: 13px;
+        }
+
+        .header h2 {
+            font-size: 28px;
+            font-weight: 700;
+            color: #1d1d1f;
+            margin-bottom: 6px;
+            letter-spacing: -0.7px;
+    transition: font-size 0.2s ease, opacity 0.2s ease;
+        }
+
+        .header p {
+            font-size: 14px;
+            color: #86868b;
+            font-weight: 400;
+    transition: font-size 0.2s ease, opacity 0.2s ease;
+        }
+
+        .chat-area {
+            flex: 1;
+            overflow-y: auto;
+            padding: 32px;
+        }
+
+.chat-area--empty{
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.chat-area--empty .welcome-message{
+    margin: 0;
+    width: 100%;
+    max-width: 920px;
+}
+
+        .welcome-message {
+            background: white;
+            padding: 24px;
+            border-radius: 12px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+            margin-bottom: 24px;
+            font-size: 15px;
+            line-height: 1.6;
+            color: #1d1d1f;
+            font-weight: 400;
+        }
+
+        .message-container {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .user-message {
+            align-self: flex-end;
+    background: #1d1d1f;
+            color: white;
+            padding: 16px 20px;
+            border-radius: 18px;
+            border-bottom-right-radius: 4px;
+            max-width: 70%;
+            font-size: 14.5px;
+            line-height: 1.5;
+            font-weight: 400;
+    box-shadow: 0 2px 8px rgba(29, 29, 31, 0.25);
+        }
+
+        .assistant-message {
+            align-self: flex-start;
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            max-width: 85%;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+        }
+
+        .processing-steps {
+            margin-bottom: 20px;
+        }
+
+        .processing-step {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 6px 0;
+            font-size: 13.5px;
+            color: #1d1d1f;
+            font-weight: 400;
+        }
+
+        .step-icon {
+            font-size: 16px;
+        }
+
+        .success-banner {
+            background: #fffbeb;
+            border-left: 4px solid #f59e0b;
+            padding: 14px 16px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            font-size: 14px;
+            font-weight: 500;
+            color: #92400e;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .error-banner {
+            background: #fee;
+            border-left: 4px solid #dc2626;
+            padding: 14px 16px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            font-size: 14px;
+            font-weight: 500;
+            color: #991b1b;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+.notice-banner {
+    margin: 14px 32px 0;
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-size: 13px;
+    font-weight: 500;
+    border: 1px solid transparent;
+}
+
+.notice-banner.notice-success {
+    background: #ecfdf5;
+    color: #065f46;
+    border-color: #a7f3d0;
+}
+
+.notice-banner.notice-info {
+    background: #eff6ff;
+    color: #1e40af;
+    border-color: #bfdbfe;
+}
+
+.notice-banner.notice-warning {
+    background: #fffbeb;
+    color: #92400e;
+    border-color: #fcd34d;
+}
+
+.notice-banner.notice-error {
+    background: #fef2f2;
+    color: #991b1b;
+    border-color: #fecaca;
+}
+
+.chat-performance-hint {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+    padding: 10px 12px;
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    font-size: 12px;
+    color: #6b7280;
+}
+
+.chat-performance-hint button {
+    border: 1px solid #d1d5db;
+    background: #fff;
+    color: #374151;
+    border-radius: 6px;
+    cursor: pointer;
+    padding: 4px 10px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.chat-performance-hint button:hover {
+    border-color: #1d1d1f;
+    color: #1d1d1f;
+}
+
+.plan-actions-list {
+    margin: 0;
+    padding-left: 20px;
+}
+
+        .device-error-banner {
+            background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%);
+            border: 2px solid #dc2626;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 12px rgba(220, 38, 38, 0.2);
+        }
+
+        .device-error-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .device-error-icon {
+            font-size: 32px;
+        }
+
+        .device-error-title {
+            font-size: 18px;
+            font-weight: 700;
+            color: #991b1b;
+        }
+
+        .device-error-content {
+            margin-left: 44px;
+        }
+
+        .device-error-reason {
+            font-size: 14px;
+            color: #7f1d1d;
+            margin-bottom: 16px;
+            line-height: 1.6;
+            font-weight: 500;
+        }
+
+        .device-error-missing {
+            background: white;
+            border-radius: 8px;
+            padding: 14px;
+            margin-bottom: 12px;
+        }
+
+        .device-error-missing-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #991b1b;
+            margin-bottom: 8px;
+        }
+
+        .device-error-missing-list {
+            list-style: none;
+            padding: 0;
+        }
+
+        .device-error-missing-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 0;
+            font-size: 13px;
+            color: #7f1d1d;
+        }
+
+        .device-error-suggestion {
+            background: #fff7ed;
+            border-left: 3px solid #f59e0b;
+            border-radius: 6px;
+            padding: 12px;
+            font-size: 13px;
+            color: #92400e;
+            line-height: 1.6;
+        }
+
+        .device-error-suggestion strong {
+            font-weight: 600;
+            color: #78350f;
+        }
+
+        .loading-indicator {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 16px 20px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+            align-self: flex-start;
+            max-width: 85%;
+        }
+
+        .spinner {
+            width: 20px;
+            height: 20px;
+    border: 3px solid #e5e5e7;
+    border-top-color: #1d1d1f;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .response-card {
+            background: #f8f9fa;
+            border: 1px solid #e5e7eb;
+            border-radius: 12px;
+            padding: 24px;
+            margin-top: 4px;
+        }
+
+        .response-header {
+            font-size: 15px;
+            font-weight: 600;
+            color: #1d1d1f;
+            margin-bottom: 18px;
+            letter-spacing: -0.3px;
+        }
+
+        .intent-section {
+            margin-bottom: 24px;
+        }
+
+        .intent-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: #1d1d1f;
+            margin-bottom: 10px;
+        }
+
+        .intent-content {
+            font-size: 14px;
+            line-height: 1.7;
+            color: #374151;
+            font-weight: 400;
+        }
+
+        .plan-section {
+            margin-bottom: 24px;
+        }
+
+        .plan-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: #1d1d1f;
+            margin-bottom: 10px;
+        }
+
+        .plan-trigger {
+            font-size: 13.5px;
+            color: #374151;
+            margin-bottom: 8px;
+            font-weight: 400;
+        }
+
+        .plan-action-title {
+            font-size: 13.5px;
+            color: #374151;
+            margin-bottom: 10px;
+            font-weight: 500;
+        }
+
+        .plan-steps {
+            list-style-position: inside;
+            margin-left: 0;
+            color: #374151;
+        }
+
+        .plan-steps li {
+            font-size: 13.5px;
+            line-height: 1.7;
+            margin-bottom: 8px;
+            font-weight: 400;
+        }
+
+        .plan-steps li strong {
+            font-weight: 600;
+        }
+
+        .code-section {
+            margin-bottom: 20px;
+        }
+
+        .code-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: #1d1d1f;
+            margin-bottom: 10px;
+        }
+
+        .code-note {
+            font-size: 12.5px;
+            color: #6b7280;
+            font-style: italic;
+            margin-bottom: 12px;
+            font-weight: 400;
+        }
+
+        .code-block {
+            background: #1e293b;
+            border-radius: 8px;
+            padding: 16px;
+            overflow-x: auto;
+            font-family: 'Monaco', 'Menlo', 'Consolas', monospace;
+            font-size: 13px;
+            line-height: 1.6;
+            color: #e2e8f0;
+        }
+
+        .code-line {
+            display: block;
+        }
+
+        .code-keyword {
+            color: #c792ea;
+            font-weight: 500;
+        }
+
+        .code-string {
+            color: #c3e88d;
+        }
+
+        .code-property {
+            color: #82aaff;
+        }
+
+        .code-value {
+            color: #f78c6c;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 12px;
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 1px solid #e5e7eb;
+        }
+
+        .action-btn {
+            padding: 10px 20px;
+            border-radius: 8px;
+            border: none;
+            font-size: 13.5px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            letter-spacing: -0.2px;
+        }
+
+        .btn-success {
+            background: #10b981;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #059669;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+        }
+
+        .btn-warning {
+            background: #dc2626;
+            color: white;
+        }
+
+        .btn-warning:hover {
+            background: #b91c1c;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(220, 38, 38, 0.3);
+        }
+
+        .btn-cancel {
+            background: #f59e0b;
+            color: white;
+        }
+
+        .btn-cancel:hover {
+            background: #d97706;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);
+        }
+
+        .confirmation-text {
+            font-size: 14px;
+            color: #1d1d1f;
+            margin-bottom: 8px;
+            font-weight: 500;
+        }
+
+        .input-area {
+            padding: 24px 32px;
+            background: white;
+            border-top: 1px solid #e5e5e7;
+        }
+
+        .input-container {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+        }
+
+        .input-box {
+            flex: 1;
+            padding: 14px 18px;
+            border: 1px solid #d2d2d7;
+            border-radius: 24px;
+            font-size: 14px;
+            font-weight: 400;
+            outline: none;
+            transition: all 0.2s;
+            font-family: 'Inter', sans-serif;
+        }
+
+        .input-box:focus {
+    border-color: #1d1d1f;
+    box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.08);
+        }
+
+        .input-box::placeholder {
+            color: #9ca3af;
+        }
+
+        .send-btn {
+            width: 48px;
+            height: 48px;
+    background: #1d1d1f;
+            border: none;
+            border-radius: 50%;
+            color: white;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+    transition: transform 0.2s, background 0.2s;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+        }
+
+        .send-btn:hover:not(:disabled) {
+    background: #000000;
+            transform: scale(1.05);
+        }
+
+        .send-btn:active:not(:disabled) {
+            transform: scale(0.95);
+        }
+
+        .send-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+.nav-jump-btn {
+    padding: 6px 13px;
+    font-size: 12px;
+    font-weight: 500;
+    color: #6e6e73;
+    background: white;
+    border: 1px solid #d2d2d7;
+    border-radius: 999px;
+    cursor: pointer;
+    text-decoration: none;
+    transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.nav-jump-btn:hover {
+    background: rgba(0, 0, 0, 0.04);
+    border-color: #a1a1a6;
+    color: #1d1d1f;
+}
+
+        .example-text {
+            font-size: 12px;
+            color: #9ca3af;
+            margin-top: 12px;
+            padding: 0 4px;
+            font-weight: 400;
+            line-height: 1.5;
+        }
+
+        .connection-status {
+            font-size: 11px;
+            padding: 4px 8px;
+            border-radius: 4px;
+            display: inline-block;
+            margin-top: 8px;
+        }
+
+        .status-connected {
+            background: #d1fae5;
+            color: #065f46;
+        }
+
+        .status-disconnected {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+/* =========================================================
+   2) Theme: mimo variables + override
+========================================================= */
+:root {
+    --mimo-bg: #F8F5F3;
+    --mimo-surface: rgba(255,255,255,0.72);
+    --mimo-surface-solid: #FFFFFF;
+    --mimo-ink: #0B0B0B;
+    --mimo-ink-2: #111111;
+    --mimo-muted: #6E6E6E;
+    --mimo-border: rgba(11,11,11,0.14);
+    --mimo-border-weak: rgba(11,11,11,0.10);
+    --mimo-shadow: 0 16px 40px rgba(0,0,0,0.08);
+    --mimo-radius: 16px;
+}
+
+html, body {
+    background: var(--mimo-bg);
+    color: var(--mimo-ink);
+}
+
+body {
+    position: relative;
+}
+
+body::before {
+    content: none !important;
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background-size: 360px 200px;
+    background-repeat: repeat;
+    opacity: 0.55;
+    z-index: 0;
+}
+
+#root, .container {
+    position: relative;
+    z-index: 1;
+}
+
+.container {
+    background: transparent;
+}
+
+.sidebar {
+    background: transparent;
+    border-right: 1px solid var(--mimo-border);
+    box-shadow: none;
+}
+
+.logo-section,
+.sidebar-section {
+    border-bottom: 1px solid var(--mimo-border-weak);
+}
+
+.logo {
+    background: var(--mimo-bg) !important;
+    border-radius: 999px !important;
+    box-shadow: 0 10px 26px rgba(0,0,0,0.18);
+    border: 1px solid var(--mimo-ink);
+    box-shadow: none;
+}
+
+.logo-text h1 {
+    color: var(--mimo-ink);
+}
+
+.logo-text p,
+.stat-label,
+.upload-desc,
+.example-text {
+    color: var(--mimo-muted);
+}
+
+.menu-item:hover {
+    color: var(--mimo-ink) !important;
+}
+
+.main-content {
+    background: transparent;
+}
+
+.header {
+    background: transparent !important;
+    border-bottom: 1px solid var(--mimo-border);
+}
+
+.header h2 {
+    color: var(--mimo-ink);
+    letter-spacing: -0.8px;
+}
+
+.header p {
+    color: var(--mimo-muted);
+}
+
+.header-right .header-label {
+    color: var(--mimo-muted);
+}
+
+.header-label{
+    color: var(--mimo-ink);
+}
+
+.select-box {
+    background: var(--mimo-bg) !important;
+    border: 1px solid var(--mimo-ink) !important;
+    color: var(--mimo-ink);
+    padding-right: 40px !important;
+
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+
+    background-image: url("data:image/svg+xml,%3Csvg%20width%3D%2712%27%20height%3D%278%27%20viewBox%3D%270%200%2012%208%27%20fill%3D%27none%27%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%3E%3Cpath%20d%3D%27M1%201.5L6%206.5L11%201.5%27%20stroke%3D%27%230B0B0B%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27/%3E%3C/svg%3E") !important;
+    background-repeat: no-repeat !important;
+    background-position: right 14px center !important;
+    background-size: 12px 8px !important;
+    box-shadow: none;
+    backdrop-filter: none !important;
+}
+
+.select-box:focus {
+    outline: none;
+    border-color: var(--mimo-ink);
+    box-shadow: 0 0 0 3px rgba(0,0,0,0.08);
+}
+
+.chat-area {
+    background: transparent;
+}
+
+.chat-area--empty {
+    padding: 32px;
+}
+
+.welcome-message {
+    background: var(--mimo-surface);
+    border: 1px solid var(--mimo-border);
+    box-shadow: var(--mimo-shadow);
+}
+
+.assistant-message {
+    background: var(--mimo-surface);
+    border: 1px solid var(--mimo-border-weak);
+}
+
+.user-message {
+    background: var(--mimo-ink) !important;
+    color: #fff !important;
+}
+
+.input-area {
+    background: transparent !important;
+    border-top: 1px solid var(--mimo-border);
+}
+
+.input-box {
+    background: var(--mimo-surface-solid);
+    border: 1px solid var(--mimo-border);
+}
+
+.input-box:focus {
+    border-color: var(--mimo-ink) !important;
+    box-shadow: 0 0 0 3px rgba(0,0,0,0.08) !important;
+}
+
+.send-btn {
+    background: var(--mimo-ink) !important;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.22) !important;
+}
+
+.send-btn:hover:not(:disabled) {
+    background: var(--mimo-ink-2) !important;
+}
+
+.spinner {
+    border-top-color: var(--mimo-ink) !important;
+}
+
+.upload-btn {
+    background: transparent;
+    border: 1px dashed var(--mimo-border);
+}
+
+.upload-btn:hover:not(.disabled) {
+    border-color: var(--mimo-ink) !important;
+    background: rgba(0,0,0,0.04) !important;
+    color: var(--mimo-ink) !important;
+}
+
+.device-marker {
+    background: var(--mimo-ink) !important;
+    border: 2px solid var(--mimo-bg) !important;
+}
+
+.view-btn.active {
+    background: var(--mimo-ink) !important;
+    color: #fff !important;
+    border: 1px solid var(--mimo-ink);
+}
+
+.view-btn:hover:not(.active){
+    border: 1px solid var(--mimo-ink);
+    color: var(--mimo-ink);
+}
+
+.toggle-sidebar-btn {
+    color: var(--mimo-ink);
+    background-color: var(--mimo-bg);
+    box-shadow: none ;
+    border: none;
+}
+
+.toggle-sidebar-btn:hover{
+    background-color: var(--mimo-ink);
+    color: var(--mimo-bg);
+}
+
+.sidebar.collapsed{
+    background-color: transparent;
+}
+
+.sidebar.collapsed .toggle-sidebar-btn{
+    background-color: var(--mimo-ink);
+    box-shadow: none;
+}
+
+.sidebar.collapsed .toggle-sidebar-btn:hover{
+    background-color: var(--mimo-bg);
+    color: var(--mimo-ink);
+}
+
+/* =========================================================
+   3) (Part1~Part6)
+========================================================= */
+
+/* -------------------------
+   Part 1: Layout polish
+------------------------- */
+body {
+    overflow: hidden;
+}
+
+.chat-area {
+    padding: 36px 28px !important;
+}
+
+.message-container,
+.welcome-message {
+    width: 100%;
+    max-width: 980px;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.assistant-message {
+    max-width: 980px !important;
+    width: 100%;
+    margin-left: 0;
+    margin-right: auto;
+}
+
+.user-message {
+    border-radius: 22px !important;
+    border-bottom-right-radius: 8px !important;
+    padding: 14px 18px !important;
+    font-size: 14px !important;
+    line-height: 1.6 !important;
+}
+
+.welcome-message,
+.assistant-message {
+    box-shadow: 0 10px 30px rgba(0,0,0,0.06) !important;
+}
+
+.response-card {
+    background: rgba(255,255,255,0.72) !important;
+    border: 1px solid rgba(0,0,0,0.08) !important;
+    border-radius: 18px !important;
+    box-shadow: 0 18px 40px rgba(0,0,0,0.06) !important;
+}
+
+.header {
+    border-bottom: 1px solid rgba(0,0,0,0.10) !important;
+}
+
+.input-container {
+    width: 100%;
+    max-width: 980px;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.input-box {
+    border-radius: 999px !important;
+    padding: 14px 18px !important;
+    font-size: 14px !important;
+}
+
+.send-btn {
+    width: 46px !important;
+    height: 46px !important;
+}
+
+/* -------------------------
+   Part 2: Sidebar polish
+------------------------- */
+.sidebar {
+    background: rgba(255,255,255,0.55) !important;
+    backdrop-filter: blur(18px) saturate(140%) !important;
+    -webkit-backdrop-filter: blur(18px) saturate(140%) !important;
+    border-right: 1px solid rgba(0,0,0,0.10) !important;
+}
+
+.sidebar-section,
+.logo-section {
+    border-bottom: 1px solid rgba(0,0,0,0.08) !important;
+}
+
+.sidebar-section {
+    padding: 18px 18px !important;
+}
+
+.logo-section {
+    padding: 22px 20px !important;
+}
+
+.logo {
+    width: 44px !important;
+    height: 44px !important;
+    border-radius: 14px !important;
+    border: 1px solid rgba(0,0,0,0.12) !important;
+    background: rgba(255,255,255,0.65) !important;
+}
+
+.connection-status {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    padding: 6px 10px !important;
+    border-radius: 999px !important;
+    font-weight: 600 !important;
+    border: 1px solid rgba(0,0,0,0.08) !important;
+}
+
+.status-connected {
+    background: rgba(16,185,129,0.12) !important;
+    color: #065f46 !important;
+}
+
+.status-disconnected {
+    background: rgba(220,38,38,0.10) !important;
+    color: #991b1b !important;
+}
+
+.stats-grid {
+    background: rgba(255,255,255,0.65) !important;
+    border: 1px solid rgba(0,0,0,0.08) !important;
+    border-radius: 14px !important;
+    padding: 12px 12px !important;
+    gap: 8px !important;
+}
+
+.stat-row {
+    padding: 6px 6px !important;
+    border-radius: 10px !important;
+}
+
+.stat-row:hover {
+    background: rgba(0,0,0,0.04) !important;
+}
+
+.menu-item {
+    border-radius: 12px !important;
+    padding: 10px 12px !important;
+    transition: background 0.2s ease, transform 0.2s ease !important;
+}
+
+.menu-item:hover {
+    background: rgba(0,0,0,0.04) !important;
+    color: var(--mimo-ink) !important;
+    transform: translateX(2px);
+}
+
+.upload-btn {
+    border: 1px solid rgba(0,0,0,0.14) !important;
+    border-style: dashed !important;
+    background: rgba(255,255,255,0.55) !important;
+    border-radius: 14px !important;
+    padding: 14px 12px !important;
+    font-weight: 600 !important;
+    color: rgba(0,0,0,0.72) !important;
+}
+
+.upload-btn:hover:not(.disabled) {
+    background: rgba(0,0,0,0.04) !important;
+    border-color: rgba(0,0,0,0.24) !important;
+    color: rgba(0,0,0,0.88) !important;
+}
+
+.upload-btn.disabled {
+    opacity: 0.45 !important;
+    background: rgba(255,255,255,0.35) !important;
+}
+
+.view-toggle {
+    background: rgba(255,255,255,0.55) !important;
+    border: 1px solid rgba(0,0,0,0.10) !important;
+    border-radius: 999px !important;
+    padding: 6px !important;
+    gap: 6px !important;
+}
+
+.view-btn {
+    border: none !important;
+    background: transparent !important;
+    border-radius: 999px !important;
+    padding: 10px 12px !important;
+    font-weight: 700 !important;
+    color: rgba(0,0,0,0.55) !important;
+}
+
+.view-btn.active {
+    background: rgba(255,255,255,0.85) !important;
+    color: rgba(0,0,0,0.92) !important;
+    box-shadow: 0 10px 22px rgba(0,0,0,0.08) !important;
+}
+
+.floor-plan-preview,
+.devices-list {
+    border-radius: 16px !important;
+    border: 1px solid rgba(0,0,0,0.08) !important;
+    background: rgba(255,255,255,0.55) !important;
+}
+
+.room-title {
+    border-left: none !important;
+    border: 1px solid rgba(0,0,0,0.08) !important;
+    background: rgba(255,255,255,0.75) !important;
+    border-radius: 12px !important;
+    padding: 8px 10px !important;
+}
+
+.device-item {
+    border-radius: 12px !important;
+    padding: 10px 10px !important;
+    border: 1px solid rgba(0,0,0,0.06) !important;
+}
+
+.device-item:hover {
+    background: rgba(0,0,0,0.04) !important;
+    transform: none !important;
+}
+
+.sidebar.collapsed {
+    background: rgba(255,255,255,0.35) !important;
+    backdrop-filter: blur(18px) saturate(140%) !important;
+}
+
+.toggle-sidebar-btn {
+    width: 34px !important;
+    height: 34px !important;
+    border-radius: 999px !important;
+    border: 1px solid rgba(0,0,0,0.10) !important;
+    background: rgba(255,255,255,0.55) !important;
+}
+
+.toggle-sidebar-btn:hover {
+    background: rgba(0,0,0,0.06) !important;
+    color: rgba(0,0,0,0.90) !important;
+}
+
+.sidebar.collapsed .toggle-sidebar-btn {
+    background: rgba(255,255,255,0.55) !important;
+    border: 1px solid rgba(0,0,0,0.10) !important;
+    color: rgba(0,0,0,0.88) !important;
+}
+
+/* -------------------------
+   Part 3: Header polish
+------------------------- */
+.header {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: rgba(255,255,255,0.55) !important;
+    backdrop-filter: blur(18px) saturate(140%) !important;
+    -webkit-backdrop-filter: blur(18px) saturate(140%) !important;
+    border-bottom: 1px solid rgba(0,0,0,0.10) !important;
+    padding: 22px 26px !important;
+}
+
+.header.compact {
+    padding: 12px 18px !important;
+    background: rgba(255,255,255,0.65) !important;
+    backdrop-filter: blur(18px) saturate(140%) !important;
+    -webkit-backdrop-filter: blur(18px) saturate(140%) !important;
+}
+
+.header.compact h2 {
+    font-size: 16px !important;
+    letter-spacing: -0.4px !important;
+}
+
+.header p {
+    font-size: 13px !important;
+    color: rgba(0,0,0,0.55) !important;
+}
+
+.header-right .header-label h3 {
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.2px !important;
+    text-transform: uppercase !important;
+    color: rgba(0,0,0,0.55) !important;
+}
+
+.select-box.select-box--sm {
+    border-radius: 999px !important;
+    padding: 10px 42px 10px 14px !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    background: rgba(255,255,255,0.65) !important;
+    border: 1px solid rgba(0,0,0,0.12) !important;
+}
+
+.select-box.select-box--sm:hover {
+    background: rgba(255,255,255,0.85) !important;
+    border-color: rgba(0,0,0,0.20) !important;
+}
+
+.select-box.select-box--sm:focus {
+    outline: none !important;
+    box-shadow: 0 0 0 4px rgba(0,0,0,0.08) !important;
+}
+
+/* -------------------------
+   Part 4: Chat polish
+------------------------- */
+.assistant-message {
+    border-radius: 18px !important;
+    padding: 18px 18px !important;
+}
+
+.processing-step {
+    padding: 10px 12px !important;
+    border-radius: 14px !important;
+    background: rgba(255,255,255,0.55) !important;
+    border: 1px solid rgba(0,0,0,0.06) !important;
+}
+
+.processing-steps {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 10px !important;
+}
+
+.step-icon {
+    width: 26px;
+    height: 26px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background: rgba(0,0,0,0.05);
+    border: 1px solid rgba(0,0,0,0.06);
+    font-size: 14px !important;
+}
+
+.success-banner {
+    background: rgba(0,0,0,0.04) !important;
+    border: 1px solid rgba(0,0,0,0.08) !important;
+    border-left: none !important;
+    border-radius: 14px !important;
+    padding: 12px 14px !important;
+    color: rgba(0,0,0,0.78) !important;
+    font-weight: 700 !important;
+}
+
+.error-banner {
+    background: rgba(220,38,38,0.08) !important;
+    border: 1px solid rgba(220,38,38,0.18) !important;
+    border-left: none !important;
+    border-radius: 14px !important;
+    padding: 12px 14px !important;
+}
+
+.device-error-banner {
+    background: rgba(255,255,255,0.65) !important;
+    border: 1px solid rgba(220,38,38,0.20) !important;
+    box-shadow: 0 18px 40px rgba(0,0,0,0.06) !important;
+    border-radius: 18px !important;
+}
+
+.response-header {
+    font-size: 14px !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.3px !important;
+    color: rgba(0,0,0,0.88) !important;
+}
+
+.intent-title,
+.plan-title,
+.code-title {
+    font-size: 13px !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.2px !important;
+    text-transform: uppercase !important;
+    color: rgba(0,0,0,0.55) !important;
+}
+
+.intent-content {
+    font-size: 14px !important;
+    line-height: 1.7 !important;
+    color: rgba(0,0,0,0.82) !important;
+}
+
+.code-block {
+    background: rgba(0,0,0,0.92) !important;
+    border-radius: 16px !important;
+    padding: 16px 16px !important;
+    border: 1px solid rgba(0,0,0,0.25) !important;
+    box-shadow: 0 18px 40px rgba(0,0,0,0.10) !important;
+    font-size: 13px !important;
+    line-height: 1.65 !important;
+}
+
+.action-buttons {
+    border-top: 1px solid rgba(0,0,0,0.08) !important;
+    padding-top: 16px !important;
+}
+
+.action-btn {
+    border-radius: 999px !important;
+    padding: 11px 18px !important;
+    font-weight: 700 !important;
+    border: 1px solid rgba(0,0,0,0.10) !important;
+    background: rgba(255,255,255,0.65) !important;
+    color: rgba(0,0,0,0.85) !important;
+    box-shadow: none !important;
+}
+
+.action-btn:hover {
+    transform: translateY(-1px) !important;
+    background: rgba(255,255,255,0.85) !important;
+    border-color: rgba(0,0,0,0.16) !important;
+}
+
+.btn-success {
+    background: rgba(0,0,0,0.92) !important;
+    color: #fff !important;
+    border: 1px solid rgba(0,0,0,0.85) !important;
+}
+
+.btn-success:hover {
+    background: rgba(0,0,0,0.98) !important;
+}
+
+.btn-warning {
+    background: rgba(255,255,255,0.65) !important;
+    color: rgba(0,0,0,0.85) !important;
+}
+
+.btn-cancel {
+    background: rgba(255,255,255,0.65) !important;
+    color: rgba(220,38,38,0.85) !important;
+    border-color: rgba(220,38,38,0.20) !important;
+}
+
+.btn-cancel:hover {
+    background: rgba(220,38,38,0.06) !important;
+}
+
+/* -------------------------
+   Fix: Prevent assistant bubble from full-width
+------------------------- */
+.message-container {
+    align-items: flex-start !important;
+}
+
+.assistant-message {
+    width: fit-content !important;
+    max-width: min(780px, 78%) !important;
+}
+
+.user-message {
+    width: fit-content !important;
+    max-width: min(680px, 72%) !important;
+    margin-left: auto !important;
+}
+
+/* -------------------------
+   Part 6: Global polish
+------------------------- */
+html, body {
+    -webkit-font-smoothing: antialiased !important;
+    -moz-osx-font-smoothing: grayscale !important;
+    text-rendering: optimizeLegibility !important;
+}
+
+body {
+    letter-spacing: -0.15px !important;
+    color: rgba(0,0,0,0.88) !important;
+}
+
+:root {
+    --radius-sm: 12px;
+    --radius-md: 16px;
+    --radius-lg: 20px;
+    --radius-xl: 24px;
+}
+
+button,
+.btn,
+.action-btn,
+.upload-btn,
+.view-btn {
+    border-radius: 999px !important;
+}
+
+.assistant-message,
+.welcome-message,
+.intent-section,
+.plan-section,
+.code-section,
+.processing-step,
+.floor-plan-preview,
+.devices-list,
+.device-error-banner,
+.stats-grid {
+    border-radius: var(--radius-lg) !important;
+}
+
+.assistant-message,
+.welcome-message,
+.device-error-banner {
+    box-shadow: 0 18px 45px rgba(0,0,0,0.08) !important;
+}
+
+.assistant-message:hover,
+.welcome-message:hover,
+.intent-section:hover,
+.plan-section:hover,
+.code-section:hover,
+.processing-step:hover {
+    transform: translateY(-1px);
+    transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+}
+
+::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+    background: rgba(0,0,0,0.16);
+    border-radius: 999px;
+    border: 2px solid rgba(255,255,255,0.55);
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: rgba(0,0,0,0.22);
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+p, li {
+    line-height: 1.7 !important;
+}
+
+input,
+textarea,
+select {
+    font-family: inherit !important;
+}
+
+* {
+    scroll-behavior: smooth;
+}
+
+.menu-item,
+.action-btn,
+.upload-btn,
+.view-btn,
+.select-box {
+    transition: background 0.2s ease,
+                border-color 0.2s ease,
+                transform 0.2s ease,
+                box-shadow 0.2s ease !important;
+}
+
+/* =========================================================
+   9) Settings Panel
+========================================================= */
+.settings-panel {
+    position: fixed;
+    top: 0;
+    right: 0;
+    width: 380px;
+    height: 100vh;
+    background: white;
+    border-left: 1px solid #e5e7eb;
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    box-shadow: -8px 0 40px rgba(0, 0, 0, 0.1);
+    overflow: hidden;
+}
+
+.settings-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 24px;
+    border-bottom: 1px solid #e5e7eb;
+    flex-shrink: 0;
+}
+
+.settings-header h3 {
+    font-size: 18px;
+    font-weight: 700;
+    color: #111827;
+}
+
+.settings-close-btn {
+    width: 32px;
+    height: 32px;
+    border: none;
+    background: #f3f4f6;
+    border-radius: 8px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    color: #6b7280;
+}
+
+.settings-close-btn:hover {
+    background: #fee2e2;
+    color: #dc2626;
+}
+
+.settings-content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0;
+}
+
+.settings-section {
+    padding: 20px 24px;
+    border-bottom: 1px solid #f3f4f6;
+}
+
+.settings-section h4 {
+    font-size: 14px;
+    font-weight: 600;
+    color: #374151;
+    margin-bottom: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.settings-hint {
+    font-size: 13px;
+    color: #6b7280;
+    line-height: 1.5;
+    margin-bottom: 12px;
+}
+
+.settings-hint code {
+    background: #f3f4f6;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 12px;
+    color: #374151;
+}
+
+.provider-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.provider-item {
+    padding: 12px;
+    border-radius: 10px;
+    border: 1px solid #e5e7eb;
+    background: #fafafa;
+}
+
+.provider-item.configured {
+    border-color: #bbf7d0;
+    background: #f0fdf4;
+}
+
+.provider-info {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.provider-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: #111827;
+}
+
+.provider-status {
+    font-size: 12px;
+    color: #6b7280;
+}
+
+.provider-item.provider-item--editing {
+    border-color: #bfdbfe;
+    background: #eff6ff;
+}
+
+.provider-edit-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 10px;
+}
+
+.settings-input {
+    width: 100%;
+    padding: 8px 12px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    font-size: 13px;
+    color: #111827;
+    background: white;
+    box-sizing: border-box;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    outline: none;
+}
+
+.settings-input:focus {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+}
+
+.settings-input--model {
+    font-size: 12px;
+    color: #6b7280;
+}
+
+.settings-apply-btn {
+    padding: 8px 16px;
+    border: none;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.1s;
+    background: #3b82f6;
+    color: white;
+}
+
+.settings-apply-btn:hover:not(:disabled) {
+    background: #2563eb;
+    transform: translateY(-1px);
+}
+
+.settings-apply-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.settings-apply-btn.loading {
+    opacity: 0.7;
+    cursor: wait;
+}
+
+.settings-apply-btn.success {
+    background: #16a34a;
+}
+
+.provider-item.provider-item--editing .provider-name {
+    color: #1d4ed8;
+}
+
+.provider-item.provider-item--editing .provider-status {
+    color: #1d4ed8;
+}
+
+.provider-model {
+    font-size: 12px;
+    color: #9ca3af;
+    margin-top: 4px;
+}
+
+/* =========================================================
+   10) Saved Items (Floor Plans & Device Mappings)
+========================================================= */
+.saved-items-list {
+    padding: 0 0 8px 0;
+    margin-bottom: 8px;
+}
+
+.saved-items-label {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #9ca3af;
+    padding: 0 4px 6px 4px;
+}
+
+.saved-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.15s;
+    margin: 0 2px;
+}
+
+.saved-item:hover {
+    background: #f3f4f6;
+}
+
+.saved-item.active {
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+}
+
+.saved-item-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.saved-item-name {
+    font-size: 13px;
+    font-weight: 500;
+    color: #374151;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.saved-item-desc {
+    font-size: 11px;
+    color: #9ca3af;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.saved-item-delete {
+    width: 20px;
+    height: 20px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    font-size: 11px;
+    color: #d1d5db;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    opacity: 0;
+    transition: opacity 0.15s, color 0.15s;
+}
+
+.saved-item:hover .saved-item-delete {
+    opacity: 1;
+}
+
+.saved-item-delete:hover {
+    color: #ef4444;
+    background: #fee2e2;
+}
+
+/* =========================================================
+   11) Device Mapping Editor
+========================================================= */
+.device-editor {
+    padding: 12px 4px;
+}
+
+.device-editor-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+}
+
+.device-editor-header h4 {
+    font-size: 13px;
+    font-weight: 600;
+    color: #374151;
+}
+
+.device-editor-actions {
+    display: flex;
+    gap: 6px;
+}
+
+.device-editor-add,
+.device-editor-save,
+.device-editor-cancel {
+    padding: 4px 10px;
+    border-radius: 6px;
+    border: 1px solid #e5e7eb;
+    font-size: 12px;
+    cursor: pointer;
+    background: white;
+    transition: all 0.15s;
+}
+
+.device-editor-add {
+    background: #eff6ff;
+    border-color: #bfdbfe;
+    color: #2563eb;
+}
+
+.device-editor-add:hover {
+    background: #dbeafe;
+}
+
+.device-editor-save {
+    background: #16a34a;
+    border-color: #16a34a;
+    color: white;
+}
+
+.device-editor-save:hover {
+    background: #15803d;
+}
+
+.device-editor-cancel {
+    color: #6b7280;
+}
+
+.device-editor-cancel:hover {
+    background: #fee2e2;
+    border-color: #fca5a5;
+    color: #dc2626;
+}
+
+.device-editor-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 320px;
+    overflow-y: auto;
+}
+
+.device-editor-row {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+}
+
+.device-editor-input,
+.device-editor-select {
+    flex: 1;
+    min-width: 0;
+    padding: 5px 8px;
+    border: 1px solid #e5e7eb;
+    border-radius: 6px;
+    font-size: 12px;
+    background: #fafafa;
+    color: #374151;
+    outline: none;
+}
+
+.device-editor-input:focus,
+.device-editor-select:focus {
+    border-color: #93c5fd;
+    background: white;
+}
+
+.device-editor-select {
+    flex: 0 0 80px;
+}
+
+.device-editor-remove {
+    width: 22px;
+    height: 22px;
+    border: none;
+    background: #fee2e2;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 11px;
+    color: #ef4444;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: background 0.15s;
+}
+
+.device-editor-remove:hover {
+    background: #fca5a5;
+}
+
+.device-editor-empty {
+    text-align: center;
+    color: #9ca3af;
+    font-size: 13px;
+    padding: 12px;
+}
+
+.inline-edit-hint {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 8px;
+    background: #f0fdf4;
+    border-radius: 8px;
+    border: 1px solid #bbf7d0;
+    margin-bottom: 8px;
+}
+
+.inline-edit-hint span {
+    font-size: 12px;
+    color: #15803d;
+}
+
+.inline-edit-btn {
+    padding: 3px 8px;
+    border-radius: 5px;
+    border: 1px solid #86efac;
+    background: white;
+    font-size: 12px;
+    color: #15803d;
+    cursor: pointer;
+}
+
+.inline-edit-btn:hover {
+    background: #dcfce7;
+}
+
+/* =========================================================
+   12) Provider Badge
+========================================================= */
+.provider-badge {
+    font-size: 11px;
+    padding: 2px 8px;
+    background: #f3f4f6;
+    border: 1px solid #e5e7eb;
+    border-radius: 20px;
+    color: #6b7280;
+    max-width: 120px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* =========================================================
+   Workspace Switcher (sidebar top navigation)
+========================================================= */
+.workspace-switcher {
+    display: flex;
+    gap: 6px;
+    padding: 10px 16px;
+    border-bottom: 1px solid #e5e5e7;
+    background: #fafafa;
+}
+
+.ws-btn {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px 10px;
+    border: 1px solid #e5e5e7;
+    border-radius: 8px;
+    background: white;
+    color: #6b7280;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.ws-btn:hover {
+    background: #f5f5f7;
+    border-color: #d1d5db;
+    color: #1d1d1f;
+}
+
+.ws-btn-active {
+    background: #1d1d1f !important;
+    border-color: #1d1d1f !important;
+    color: white !important;
+}
+
+.ws-btn-icon {
+    font-size: 13px;
+    line-height: 1;
+}
+
+.ws-btn-label {
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+/* =========================================================
+   Enhanced Workspace Iframe
+========================================================= */
+.enhanced-iframe {
+    width: 100%;
+    height: 100%;
+    border: none;
+    display: block;
+}
+    </style>
+
+</head>
+<body class="app-booting">
+<div id="boot-screen" class="boot-screen">
+    <div class="boot-card">
+        <div class="boot-header">
+            <div class="boot-logo">🏠</div>
+            <div>
+                <div class="boot-title">HausRAGen</div>
+                <div class="boot-subtitle">Preparing the smart home automation workspace</div>
+            </div>
+        </div>
+        <div class="boot-grid">
+            <div class="boot-tile">
+                <div class="boot-tile-label">Frontend</div>
+                <div class="boot-skeleton medium"></div>
+                <div class="boot-skeleton short"></div>
+            </div>
+            <div class="boot-tile">
+                <div class="boot-tile-label">RAG</div>
+                <div class="boot-skeleton medium"></div>
+                <div class="boot-skeleton medium"></div>
+            </div>
+            <div class="boot-tile">
+                <div class="boot-tile-label">Session</div>
+                <div class="boot-skeleton short"></div>
+                <div class="boot-skeleton medium"></div>
+            </div>
+        </div>
+        <div class="boot-note">Rendering the shell first, then hydrating the interactive workspace in the background.</div>
+    </div>
+</div>
+<div id="root" class="app-hidden"></div>
+
+<script type="text/babel">
+    const { useState, useRef, useEffect, useMemo, useCallback } = React;
+
+    // 本地开发：页面与 API 同源时用当前 origin（避免写死 3000 而实际 PORT=3003）
+    // file:// 打开时用常见后端端口；生产环境用相对路径
+    let API_BASE_URL = (() => {
+        const host = window.location.hostname;
+        if (host !== 'localhost' && host !== '127.0.0.1') {
+            return '';
+        }
+        if ((window.location.protocol === 'http:' || window.location.protocol === 'https:') && host) {
+            return window.location.origin;
+        }
+        return 'http://localhost:3003';
+    })();
+    const MAX_RENDER_MESSAGES = 80;
+    const INITIAL_RENDER_MESSAGES = 24;
+    const createMessageId = () => `msg_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const idleCallback = window.requestIdleCallback || ((callback) => window.setTimeout(() => callback({ didTimeout: false, timeRemaining: () => 16 }), 1));
+    const cancelIdleCallbackSafe = window.cancelIdleCallback || window.clearTimeout;
+
+    const MessageItem = React.memo(function MessageItem({ message, onConfirm }) {
+        if (message.role === 'user') {
+            return (
+                <div className="user-message">
+                    {message.content}
+                </div>
+            );
+        }
+
+        if (message.role === 'processing') {
+            return (
+                <div className="assistant-message">
+                    {message.processingSteps && message.processingSteps.length > 0 && (
+                        <div className="processing-steps">
+                            {message.processingSteps.map((step, i) => (
+                                <div key={i} className="processing-step">
+                                    <span className="step-icon">{step.icon}</span>
+                                    {step.text}
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        if (message.role === 'device_error') {
+            return (
+                <div className="assistant-message">
+                    <div className="device-error-banner">
+                        <div className="device-error-header">
+                            <span className="device-error-icon">🚫</span>
+                            <span className="device-error-title">Unable to Meet Automation Requirements</span>
+                        </div>
+                        <div className="device-error-content">
+                            <div className="device-error-reason">
+                                {message.details?.reason || message.content}
+                            </div>
+
+                            {message.details?.missingDevices && message.details.missingDevices.length > 0 && (
+                                <div className="device-error-missing">
+                                    <div className="device-error-missing-title">
+                                        Missing Required Device Types:
+                                    </div>
+                                    <ul className="device-error-missing-list">
+                                        {message.details.missingDevices.map((device, i) => (
+                                            <li key={i} className="device-error-missing-item">
+                                                <span>❌</span>
+                                                <span>{device}</span>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </div>
+                            )}
+
+                            <div className="device-error-suggestion">
+                                <strong>💡 Suggestion:</strong>
+                                {message.details?.suggestion || ' Please add the required devices before attempting to create this automation rule.'}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        if (message.role === 'assistant') {
+            return (
+                <div className="assistant-message">
+                    {message.processingSteps && message.processingSteps.length > 0 && (
+                        <div className="processing-steps">
+                            {message.processingSteps.map((step, i) => (
+                                <div key={i} className="processing-step">
+                                    <span className="step-icon">{step.icon}</span>
+                                    {step.text}
+                                </div>
+                            ))}
+                        </div>
+                    )}
+
+                    <div className="success-banner">
+                        <span>✨</span>
+                        TAP code generated successfully!
+                    </div>
+
+                    <div className="response-card">
+                        <div className="response-header">
+                            HausRAGen: I've set up a new rule for you. Here's what it will do:
+                        </div>
+
+                        {message.intent && (
+                            <div className="intent-section">
+                                <div className="intent-title">• High-Level Intent (Your Goal)</div>
+                                <div className="intent-content">
+                                    {message.intent}
+                                </div>
+                            </div>
+                        )}
+
+                        {message.plan && (
+                            <div className="plan-section">
+                                <div className="plan-title">• Medium-Level Plan (How the system will do it)</div>
+                                <div className="plan-trigger">
+                                    <strong>TRIGGER:</strong> {message.plan.trigger}
+                                </div>
+                                <div className="plan-action-title">ACTION SEQUENCE:</div>
+                                <div className="intent-content">
+                                    <ol className="plan-actions-list">
+                                        {(Array.isArray(message.plan.actions)
+                                            ? message.plan.actions
+                                            : (typeof message.plan.actions === 'string' && message.plan.actions.trim()
+                                                ? [message.plan.actions.trim()]
+                                                : [])
+                                        ).map((actionStep, stepIndex) => (
+                                            <li key={stepIndex}>{actionStep}</li>
+                                        ))}
+                                    </ol>
+                                </div>
+                            </div>
+                        )}
+
+                        {message.tapCode && (
+                            <div className="code-section">
+                                <div className="code-title">• Low-Level Implementation (The final code)</div>
+                                <div className="code-block">
+                                    {message.tapCode}
+                                </div>
+                            </div>
+                        )}
+
+                        <div className="confirmation-text">Does this look right?</div>
+                        <div className="action-buttons">
+                            <button
+                                className="action-btn btn-success"
+                                onClick={() => onConfirm(message, 'approve')}
+                            >
+                                Looks Good!
+                            </button>
+                            <button
+                                className="action-btn btn-warning"
+                                onClick={() => onConfirm(message, 'modify')}
+                            >
+                                Make a Change
+                            </button>
+                            <button
+                                className="action-btn btn-cancel"
+                                onClick={() => onConfirm(message, 'cancel')}
+                            >
+                                Cancel
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        return (
+            <div className="assistant-message">
+                <div className="error-banner">
+                    {message.content}
+                </div>
+            </div>
+        );
+    });
+
+    /** Same rules as server.js — supports tuple arrays, object arrays, or { devices: [...] } */
+    function normalizeDeviceMappingJson(parsed) {
+        if (parsed == null) return { ok: false, error: 'Empty JSON', tuples: [] };
+        let arr = parsed;
+        if (!Array.isArray(arr)) {
+            if (typeof parsed === 'object') {
+                if (Array.isArray(parsed.devices)) arr = parsed.devices;
+                else if (Array.isArray(parsed.deviceMapping)) arr = parsed.deviceMapping;
+                else if (Array.isArray(parsed.mappings)) arr = parsed.mappings;
+                else if (Array.isArray(parsed.items)) arr = parsed.items;
+                else {
+                    return {
+                        ok: false,
+                        error: 'Use a JSON array, or { "devices": [ ... ] } with a list inside',
+                        tuples: []
+                    };
+                }
+            } else {
+                return { ok: false, error: 'Root must be an array or an object', tuples: [] };
+            }
+        }
+        if (arr.length === 0) return { ok: true, tuples: [] };
+        const first = arr[0];
+        if (Array.isArray(first)) {
+            const tuples = arr
+                .filter((row) => Array.isArray(row) && row.length >= 2)
+                .map((row) => [
+                    String(row[0]).trim(),
+                    String(row[1]).trim(),
+                    String(row[2] != null ? row[2] : 'light').trim()
+                ])
+                .filter((t) => t[0] && t[1]);
+            if (tuples.length === 0) {
+                return {
+                    ok: false,
+                    error: 'Tuple rows need at least [ "entity_id", "area", "device_type" ]',
+                    tuples: []
+                };
+            }
+            return { ok: true, tuples };
+        }
+        if (first && typeof first === 'object' && !Array.isArray(first)) {
+            const tuples = arr
+                .map((obj) => {
+                    const entity = obj.entity_id || obj.entityId || obj.id || obj.entity || '';
+                    const area = obj.area || obj.room || obj.zone || '';
+                    const type = obj.device_type || obj.deviceType || obj.type || 'light';
+                    const e = String(entity).trim();
+                    const a = String(area).trim();
+                    if (!e || !a) return null;
+                    return [e, a, String(type).trim() || 'light'];
+                })
+                .filter(Boolean);
+            if (tuples.length === 0) {
+                return {
+                    ok: false,
+                    error: 'Each object needs entity_id (or id) and area (or room)',
+                    tuples: []
+                };
+            }
+            return { ok: true, tuples };
+        }
+        return { ok: false, error: 'Unrecognized list format', tuples: [] };
+    }
+
+    function HausRAGen() {
+        const generateId=()=>'msg_'+Date.now()+'_'+Math.random().toString(36).slice(2,9);
+        //用户输入的文本
+        const [input, setInput] = useState('');
+        //聊天历史记录
+        const [messages, setMessages] = useState([]);
+        //是否正在处理请求
+        const [isLoading, setIsLoading] = useState(false);
+        //平面图图片URL
+        const [floorPlanImage, setFloorPlanImage] = useState(null);
+        //平面图是都已经上传
+        const [floorPlanUploaded, setFloorPlanUploaded] = useState(false);
+        //平面图的唯一标识符
+        const [floorPlanId, setFloorPlanId] = useState(null);
+        const [isUploadingFloorPlan, setIsUploadingFloorPlan] = useState(false);
+        const [deviceMapping, setDeviceMapping] = useState(null);
+        const [devices, setDevices] = useState([]);
+        const [showFloorPlan, setShowFloorPlan] = useState(true);
+        // Omit unless user sets a real model name; never send a fake default (breaks DeepSeek etc.)
+        const [selectedModel, setSelectedModel] = useState('');
+        const [activeProvider, setActiveProvider] = useState('polo');
+        const [providerConfig, setProviderConfig] = useState({});
+        const [editingApiKey, setEditingApiKey] = useState({}); // { [providerKey]: string }
+        const [editingModel, setEditingModel] = useState({}); // { [providerKey]: string }
+        const [applyingProvider, setApplyingProvider] = useState(''); // provider currently being applied
+        const [apiKeySaved, setApiKeySaved] = useState(false); // show saved feedback
+        const [connectionStatus, setConnectionStatus] = useState('checking');
+        const [showSettings, setShowSettings] = useState(false);
+        const [stats, setStats] = useState({ tokens: 0, price: 0, provider: '' });
+        const [viewMode, setViewMode] = useState('map');
+        const [activeWorkspace, setActiveWorkspace] = useState('chat'); // 'chat' | 'enhanced'
+        const [uiNotice, setUiNotice] = useState(null);
+        const [showAllMessages, setShowAllMessages] = useState(false);
+        const [renderWindowSize, setRenderWindowSize] = useState(INITIAL_RENDER_MESSAGES);
+        const [deferSecondaryPanels, setDeferSecondaryPanels] = useState(false);
+        const [floorPlanName, setFloorPlanName] = useState('');
+        const [floorPlanDescription, setFloorPlanDescription] = useState('');
+        const [savedFloorPlans, setSavedFloorPlans] = useState([]);
+        const [deviceMappingName, setDeviceMappingName] = useState('');
+        const [savedDeviceMappings, setSavedDeviceMappings] = useState([]);
+        const [editingDeviceMapping, setEditingDeviceMapping] = useState(false);
+        const [editDeviceList, setEditDeviceList] = useState([]);
+
+        const floorPlanInputRef = useRef(null);
+        const deviceMappingInputRef = useRef(null);
+        const chatAreaRef = useRef(null);
+        const activeRequestIdRef = useRef(null);
+        const activeAbortRef = useRef(null);
+        const floorPlanObjectUrlRef = useRef(null);
+
+        //左侧状态栏
+        const [isSidebarCollapsed,setIsSidebarCollapsed]=useState(false);
+        const [sidebarWidth,setSidebarWidth]=useState(420);
+        const [isResizing,setIsResizing]=useState(false);
+        const sidebarRef=useRef(null);
+
+        //组件挂载时检查后端链接
+        useEffect(() => {
+            const idleId = idleCallback(() => {
+            checkBackendConnection();
+                loadServerConfig();
+                loadFloorPlans();
+                loadDeviceMappings();
+                setDeferSecondaryPanels(true);
+            });
+
+            return () => cancelIdleCallbackSafe(idleId);
+        }, []);
+
+        //消息变化时自动滚动到底部
+        useEffect(() => {
+            if (chatAreaRef.current) {
+                chatAreaRef.current.scrollTop = chatAreaRef.current.scrollHeight;
+            }
+        }, [messages, isLoading]);
+
+        useEffect(() => () => {
+            if (activeAbortRef.current) {
+                activeAbortRef.current.abort();
+                activeAbortRef.current = null;
+            }
+        }, []);
+
+        useEffect(() => () => {
+            if (floorPlanObjectUrlRef.current) {
+                URL.revokeObjectURL(floorPlanObjectUrlRef.current);
+                floorPlanObjectUrlRef.current = null;
+            }
+        }, []);
+
+        useEffect(() => {
+            if (showAllMessages || messages.length <= INITIAL_RENDER_MESSAGES) {
+                if (renderWindowSize !== INITIAL_RENDER_MESSAGES) {
+                    setRenderWindowSize(INITIAL_RENDER_MESSAGES);
+                }
+                return;
+            }
+
+            const idleId = idleCallback(() => {
+                setRenderWindowSize(MAX_RENDER_MESSAGES);
+            });
+
+            return () => cancelIdleCallbackSafe(idleId);
+        }, [messages.length, showAllMessages]);
+
+        //添加新的辅助函数
+        const parseActionsFromHtml=(htmlString)=>{
+            if(!htmlString)return[];
+            const liRegex=/\<li\>(.*?)\<\/li\>/g;
+            const matches=[];
+            let match;
+            while((match=liRegex.exec(htmlString))!==null){
+                matches.push(match[1]);
+            }
+            return matches;
+        }
+
+        //发送健康检查请求到后端API（失败时在 localhost 上扫描 3003/3000 等端口）
+        const checkBackendConnection = async () => {
+            const healthUrl = (base) => (base ? `${base}/health` : '/health');
+            const tryHealth = async (base) => {
+            try {
+                    const controller = new AbortController();
+                    const t = window.setTimeout(() => controller.abort(), 2500);
+                    const response = await fetch(healthUrl(base), {
+                    method: 'GET',
+                        headers: { 'Content-Type': 'application/json' },
+                        signal: controller.signal,
+                    });
+                    window.clearTimeout(t);
+                    return response.ok;
+                } catch (e) {
+                    return false;
+                }
+            };
+
+            let ok = await tryHealth(API_BASE_URL);
+            const isLocal =
+                window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+            if (!ok && isLocal) {
+                for (const port of [3003, 3000, 3001, 3002, 3004]) {
+                    const base = `http://localhost:${port}`;
+                    if (base === API_BASE_URL) continue;
+                    if (await tryHealth(base)) {
+                        API_BASE_URL = base;
+                        ok = true;
+                        console.log('[HausRAGen] API base resolved to', API_BASE_URL);
+                        break;
+                    }
+                }
+            }
+
+            if (ok) {
+                    setConnectionStatus('connected');
+                } else {
+                    setConnectionStatus('disconnected');
+                showNotice(
+                    'error',
+                    'Failed to connect to backend server. Please run `npm start` (or `node src/server-v2.js`) and open this page from the same host/port, e.g. http://localhost:3003/'
+                );
+            }
+        };
+
+        const showNotice = (type, text, timeoutMs = 4200) => {
+            const noticeId = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+            setUiNotice({ id: noticeId, type, text });
+
+            if (timeoutMs > 0) {
+                window.setTimeout(() => {
+                    setUiNotice((prev) => (prev && prev.id === noticeId ? null : prev));
+                }, timeoutMs);
+            }
+        };
+
+        const loadServerConfig = async () => {
+            try {
+                const res = await fetch(`${API_BASE_URL}/api/config`);
+                if (res.ok) {
+                    const data = await res.json();
+                    setProviderConfig(data.providers || {});
+                    setActiveProvider(data.defaultProvider || 'polo');
+                    setEditingApiKey('');
+                    setEditingModel('');
+                }
+            } catch (e) {
+                console.warn('Failed to load server config:', e.message);
+            }
+        };
+
+        // Apply dynamic API config for a provider
+        const applyProviderConfig = async (providerKey) => {
+            const apiKey = editingApiKey[providerKey] || '';
+            const model = editingModel[providerKey] || '';
+            if (!apiKey || !apiKey.trim()) {
+                showNotice('error', '请输入 API Key');
+                return;
+            }
+            setApplyingProvider(providerKey);
+            try {
+                const res = await fetch(`${API_BASE_URL}/api/provider/config`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ provider: providerKey, apiKey: apiKey.trim(), model: model.trim() || undefined })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    showNotice('success', `已切换到 ${data.message}`);
+                    setActiveProvider(providerKey);
+                    setProviderConfig(prev => ({
+                        ...prev,
+                        [providerKey]: { ...prev[providerKey], configured: true, model: data.model, keyHint: apiKey.substring(0, 6) + '...' }
+                    }));
+                    setEditingApiKey(prev => ({ ...prev, [providerKey]: '' }));
+                    setEditingModel(prev => ({ ...prev, [providerKey]: '' }));
+                    setApiKeySaved(true);
+                    setTimeout(() => setApiKeySaved(false), 3000);
+                } else {
+                    showNotice('error', data.error || '配置失败');
+                }
+            } catch (e) {
+                showNotice('error', '配置请求失败: ' + e.message);
+            } finally {
+                setApplyingProvider('');
+            }
+        };
+
+        const loadFloorPlans = async () => {
+            try {
+                const res = await fetch(`${API_BASE_URL}/api/floor-plans`);
+                if (res.ok) {
+                    const data = await res.json();
+                    setSavedFloorPlans(data.floorPlans || []);
+                }
+            } catch (e) {
+                console.warn('Failed to load floor plans:', e.message);
+            }
+        };
+
+        const loadDeviceMappings = async () => {
+            try {
+                const res = await fetch(`${API_BASE_URL}/api/devices`);
+                if (res.ok) {
+                    const data = await res.json();
+                    setSavedDeviceMappings(data.deviceMappings || []);
+                }
+            } catch (e) {
+                console.warn('Failed to load device mappings:', e.message);
+            }
+        };
+
+        const loadDevicesForFloorPlan = async (floorPlanId) => {
+            try {
+                const res = await fetch(`${API_BASE_URL}/api/devices/${floorPlanId}`);
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data.devices && data.devices.length > 0) {
+                        setDeviceMapping({ devices: data.devices });
+                        setDevices(data.devices);
+                    }
+                }
+            } catch (e) {
+                console.warn('Failed to load devices for floor plan:', e.message);
+            }
+        };
+
+        const handleDeleteFloorPlan = async (id) => {
+            if (!confirm('Delete this floor plan? Associated device mappings will also be removed.')) return;
+            try {
+                const res = await fetch(`${API_BASE_URL}/api/floor-plans/${id}`, { method: 'DELETE' });
+                if (res.ok) {
+                    showNotice('success', 'Floor plan deleted');
+                    await loadFloorPlans();
+                    await loadDeviceMappings();
+                    if (floorPlanId === id) {
+                        setFloorPlanId(null);
+                        setFloorPlanImage(null);
+                        setFloorPlanUploaded(false);
+                        setDevices([]);
+                        setDeviceMapping(null);
+                    }
+                }
+            } catch (e) {
+                showNotice('error', 'Failed to delete: ' + e.message);
+            }
+        };
+
+        const handleDeleteDeviceMapping = async (floorPlanId) => {
+            try {
+                const res = await fetch(`${API_BASE_URL}/api/devices/${floorPlanId}`, { method: 'DELETE' });
+                if (res.ok) {
+                    showNotice('success', 'Device mapping deleted');
+                    await loadDeviceMappings();
+                    if (deviceMapping && deviceMapping.devices && deviceMapping.devices.length > 0 && savedFloorPlans.find(p => p.id === floorPlanId)) {
+                        // Refresh the currently active device mapping if it was deleted
+                        const fp = savedFloorPlans.find(p => p.id === floorPlanId);
+                        if (fp && fp.id === floorPlanId) {
+                            setDevices([]);
+                            setDeviceMapping(null);
+                        }
+                    }
+                }
+            } catch (e) {
+                showNotice('error', 'Failed to delete device mapping: ' + e.message);
+            }
+        };
+
+        const handleSelectFloorPlan = async (plan) => {
+            // Clean up previous object URL
+            if (floorPlanObjectUrlRef.current) {
+                URL.revokeObjectURL(floorPlanObjectUrlRef.current);
+                floorPlanObjectUrlRef.current = null;
+            }
+            try {
+                const res = await fetch(`${API_BASE_URL}/api/floor-plans/${plan.id}/svg`);
+                if (res.ok) {
+                    const text = await res.text();
+                    const blob = new Blob([text], { type: 'image/svg+xml;charset=utf-8' });
+                    const url = URL.createObjectURL(blob);
+                    floorPlanObjectUrlRef.current = url;
+                    setFloorPlanImage(url);
+                    setFloorPlanId(plan.id);
+                    setFloorPlanUploaded(true);
+                    setFloorPlanName(plan.name || '');
+                    setFloorPlanDescription(plan.description || '');
+                    // Load associated device mapping
+                    await loadDevicesForFloorPlan(plan.id);
+                    showNotice('success', `Loaded: ${plan.name}`);
+                }
+            } catch (e) {
+                showNotice('error', 'Failed to load floor plan: ' + e.message);
+            }
+        };
+
+        const handleEditDeviceMapping = (devices, floorPlanId) => {
+            setEditDeviceList(devices.map(d => ({
+                entity_id: d.id || d.entity_id || '',
+                area: d.area || '',
+                device_type: d.type || d.device_type || 'light'
+            })));
+            setEditingDeviceMapping(true);
+        };
+
+        const handleSaveEditDeviceMapping = async () => {
+            if (!floorPlanId) { showNotice('warning', 'No floor plan selected'); return; }
+            if (editDeviceList.length === 0) { showNotice('warning', 'No devices to save'); return; }
+            const cleaned = editDeviceList.map(d => [d.entity_id, d.area, d.device_type]);
+            try {
+                const res = await fetch(`${API_BASE_URL}/api/devices`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ floorPlanId, devices: cleaned })
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    setDevices(data.deviceMapping.devices);
+                    setDeviceMapping({ devices: data.deviceMapping.devices });
+                    setEditingDeviceMapping(false);
+                    await loadDeviceMappings();
+                    showNotice('success', `Saved ${data.deviceCount} devices`);
+                } else {
+                    const err = await res.json();
+                    showNotice('error', err.message);
+                }
+            } catch (e) {
+                showNotice('error', e.message);
+            }
+        };
+
+        const handleAddEditDevice = () => {
+            setEditDeviceList(prev => [...prev, { entity_id: '', area: '', device_type: 'light' }]);
+        };
+
+        const handleRemoveEditDevice = (idx) => {
+            setEditDeviceList(prev => prev.filter((_, i) => i !== idx));
+        };
+
+        const handleEditDeviceChange = (idx, field, value) => {
+            setEditDeviceList(prev => prev.map((d, i) => i === idx ? { ...d, [field]: value } : d));
+        };
+
+        const appendMessages = useCallback((items) => {
+            if (!Array.isArray(items) || items.length === 0) return;
+            setMessages((prev) => [...prev, ...items]);
+        }, []);
+
+        const removeMessageById = useCallback((messageId) => {
+            setMessages((prev) => prev.filter((msg) => msg.id !== messageId));
+        }, []);
+
+        const replaceMessageById = useCallback((messageId, updater) => {
+            setMessages((prev) => {
+                const index = prev.findIndex((msg) => msg.id === messageId);
+                if (index === -1) {
+                    return prev;
+                }
+
+                const nextMessages = prev.slice();
+                const current = nextMessages[index];
+                nextMessages[index] = typeof updater === 'function'
+                    ? updater(current)
+                    : updater;
+
+                return nextMessages;
+            });
+        }, []);
+
+        //处理用户上传的SVG平面图文件，发送到后端API
+        const handleFloorPlanUpload = async (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                if (!file.name.endsWith('.svg') && file.type !== 'image/svg+xml') {
+                    showNotice('warning', 'Please upload an SVG file format only.');
+                    e.target.value = '';
+                    return;
+                }
+
+                setIsUploadingFloorPlan(true);
+
+                try {
+                    const formData = new FormData();
+                    formData.append('floorPlan', file);
+                    formData.append('name', file.name.replace('.svg', ''));
+                    formData.append('description', '');
+
+                    console.log('Uploading floor plan to backend...');
+
+                    const response = await fetch(`${API_BASE_URL}/api/floor-plans`, {
+                        method: 'POST',
+                        body: formData,
+                    });
+
+                    if (response.ok) {
+                        const data = await response.json();
+                        console.log('Floor plan uploaded successfully:', data);
+
+                        setFloorPlanId(data.floorPlan.id);
+                        setFloorPlanName(data.floorPlan.name || '');
+                        setFloorPlanDescription(data.floorPlan.description || '');
+
+                        // Load SVG for display
+                        const reader = new FileReader();
+                        reader.onload = (event) => {
+                            try {
+                                const svgContent = event.target.result;
+                                const blob = new Blob([svgContent], { type: 'image/svg+xml;charset=utf-8' });
+                                const url = URL.createObjectURL(blob);
+                                if (floorPlanObjectUrlRef.current) {
+                                    URL.revokeObjectURL(floorPlanObjectUrlRef.current);
+                                }
+                                floorPlanObjectUrlRef.current = url;
+                                setFloorPlanImage(url);
+                                setFloorPlanUploaded(true);
+                                setDevices([]);
+                                setDeviceMapping(null);
+                                showNotice('success', `Floor plan "${data.floorPlan.name}" uploaded successfully`);
+                            } catch (error) {
+                                console.error('Error loading floor plan for display:', error);
+                                showNotice('warning', 'Floor plan uploaded but failed to display locally.');
+                                setFloorPlanUploaded(true);
+                            }
+                        };
+                        reader.onerror = () => {
+                            showNotice('warning', 'Floor plan uploaded but failed to read locally.');
+                            setFloorPlanUploaded(true);
+                        };
+                        reader.readAsText(file);
+
+                        await loadFloorPlans();
+                    } else {
+                        const errorData = await response.json();
+                        showNotice('error', `Failed to upload floor plan: ${errorData.message}`);
+                        e.target.value = '';
+                    }
+                } catch (error) {
+                    console.error('Error uploading floor plan:', error);
+                    showNotice('error', `Failed to upload floor plan: ${error.message}`);
+                    e.target.value = '';
+                } finally {
+                    setIsUploadingFloorPlan(false);
+                }
+            }
+        };
+
+        //类似平面图上传，处理JSON格式的设备配置
+        const handleDeviceMappingUpload = async (e) => {
+            if (!floorPlanUploaded || !floorPlanId) {
+                showNotice('warning', 'Please upload a floor plan first.');
+                e.target.value = '';
+                return;
+            }
+
+            const file = e.target.files[0];
+            if (file) {
+                if (!file.name.endsWith('.json')) {
+                    showNotice('warning', 'Please upload a JSON format device mapping file.');
+                    e.target.value = '';
+                    return;
+                }
+
+                const reader = new FileReader();
+                reader.onload = async (event) => {
+                    try {
+                        const text = String(event.target.result || '').replace(/^\uFEFF/, '');
+                        const mapping = JSON.parse(text);
+
+                        const { ok, error, tuples } = normalizeDeviceMappingJson(mapping);
+                        if (!ok) {
+                            showNotice('error', error || 'Invalid device mapping JSON.');
+                            return;
+                        }
+
+                        console.log('Normalized device tuples:', tuples.length, 'rows');
+                        console.log('Using floor plan ID:', floorPlanId);
+
+                        const response = await fetch(`${API_BASE_URL}/api/devices`, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                            },
+                            body: JSON.stringify({
+                                floorPlanId: floorPlanId,
+                                devices: tuples
+                            }),
+                        });
+
+                        if (response.ok) {
+                            const data = await response.json();
+                            console.log('Device mapping uploaded successfully:', data);
+
+                            setDeviceMapping({ devices: data.deviceMapping.devices });
+                            setDevices(data.deviceMapping.devices);
+                            setDeviceMappingName(file.name.replace('.json', ''));
+                            showNotice('success', `Device mapping saved. ${data.deviceCount} devices placed.`);
+                            await loadDeviceMappings();
+                        } else {
+                            const errorData = await response.json();
+                            showNotice('error', `Failed to save device mapping: ${errorData.message}`);
+                        }
+                    } catch (error) {
+                        console.error('Error parsing device mapping:', error);
+                        showNotice('error', 'Invalid device mapping file. Please upload a valid JSON file.');
+                    }
+                };
+                reader.onerror = (error) => {
+                    console.error('FileReader error:', error);
+                    showNotice('error', 'Failed to read the device mapping file.');
+                };
+                reader.readAsText(file);
+            }
+        };
+
+        //发送用户请求到后端生成TAP代码，使用SSE流式接收响应
+        const handleSend = async () => {
+            if (!input.trim() || isLoading) return;
+
+                const userMessage = input.trim();
+            const requestId = generateId();
+            const userMessageId = generateId();
+            const processingMessageId = generateId();
+            const conversationSnapshot = messages
+                .filter((msg) => typeof msg.role === 'string' && typeof msg.content === 'string')
+                .map((msg) => ({ role: msg.role, content: msg.content }));
+
+            if (activeAbortRef.current) {
+                activeAbortRef.current.abort();
+            }
+
+            const abortController = new AbortController();
+            activeAbortRef.current = abortController;
+            activeRequestIdRef.current = requestId;
+
+            setInput('');
+            setUiNotice(null);
+            setIsLoading(true);
+            appendMessages([
+                {
+                    id: userMessageId,
+                    role: 'user',
+                    content: userMessage,
+                    timestamp: new Date().toISOString()
+                },
+                {
+                    id: processingMessageId,
+                    role: 'processing',
+                    content: '',
+                    processingSteps: [],
+                    timestamp: new Date().toISOString()
+                }
+            ]);
+
+            const processSSEChunk = (chunk, onEvent) => {
+                const lines = chunk.split('\n');
+                let eventData='';
+                let inEvent=false;
+                const remaining=[];
+                const rest = lines.pop() || '';
+
+                for(let i=0;i<lines.length;i++){
+                    const line=lines[i];
+                    if(line.startsWith('data:')){
+                        inEvent=true;
+                        const dataValue=line.slice(5).trimStart();
+                        eventData+=dataValue+'\n';
+                    }else if(line===''&&inEvent){
+                        if(eventData){
+                            const trimmed=eventData.trimEnd();
+                            if(trimmed){
+                                onEvent(trimmed);
+                            }
+                            eventData='';
+                            inEvent=false;
+                        }
+                    }
+                    else{
+                        if(inEvent){
+                            eventData+=line+'\n';
+                        }else{
+                            remaining.push(line);
+                        }
+                    }
+
+                }
+                if(inEvent&&eventData){
+                    remaining.push('data:'+eventData);
+                }else if(!inEvent&&rest){
+                    remaining.push('data:'+eventData);
+                }
+                
+                return remaining.join('\n');
+            };
+
+            let streamCompleted = false;
+
+                try {
+                    const generateTapBody = {
+                            message: userMessage,
+                            provider: activeProvider,
+                            deviceMapping: deviceMapping,
+                            conversationHistory: conversationSnapshot,
+                            retrievalMode: 'hybrid'
+                    };
+                    const trimmedModel = typeof selectedModel === 'string' ? selectedModel.trim() : '';
+                    if (trimmedModel) generateTapBody.model = trimmedModel;
+
+                    const response = await fetch(`${API_BASE_URL}/api/generate-tap`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify(generateTapBody),
+                    signal: abortController.signal
+                    });
+
+                    if (!response.ok) {
+                    let errorText = `HTTP error! status: ${response.status}`;
+                    try {
+                        const errorPayload = await response.json();
+                        if (errorPayload?.message) {
+                            errorText = errorPayload.message;
+                        }
+                    } catch (parseErr) {
+                        console.error('Failed to parse error payload:', parseErr);
+                    }
+                    throw new Error(errorText);
+                }
+
+                if (!response.body) {
+                    throw new Error('Empty SSE response body');
+                    }
+
+                    const reader = response.body.getReader();
+                    const decoder = new TextDecoder();
+                    let buffer = '';
+
+                const handleSSEPayload = (data) => {
+                    if (activeRequestIdRef.current !== requestId) {
+                        return;
+                    }
+
+                    if (data === '[DONE]') {
+                        streamCompleted = true;
+                        return;
+                    }
+
+                                try {
+                                    const parsed = JSON.parse(data);
+
+                                    if (parsed.type === 'step') {
+                            const filteredSteps = (parsed.steps || []).filter((step) =>
+                                step &&
+                                typeof step.text === 'string' &&
+                                            !step.text.includes('Validating device capabilities') &&
+                                            !step.text.includes('Device validation passed')
+                                        );
+
+                                        if (filteredSteps.length > 0) {
+                                replaceMessageById(processingMessageId, (existing) => ({
+                                    ...existing,
+                                                        processingSteps: filteredSteps
+                                }));
+                                        }
+                                    } else if (parsed.type === 'delta') {
+                                        // Real-time streaming: update the processing message with accumulated text
+                                        replaceMessageById(processingMessageId, (existing) => ({
+                                            ...existing,
+                                            content: parsed.content || '',
+                                        }));
+                                    } else if (parsed.type === 'complete') {
+                            streamCompleted = true;
+
+                            const filteredProcessingSteps = (parsed.data?.processingSteps || []).filter((step) =>
+                                step &&
+                                typeof step.text === 'string' &&
+                                                !step.text.includes('Validating device capabilities') &&
+                                                !step.text.includes('Device validation passed')
+                            );
+
+                            // Replace processing message with the final result (seamless transition)
+                            replaceMessageById(processingMessageId, {
+                                id: processingMessageId,
+                                role: 'assistant',
+                                content: parsed.data?.response || 'Generated TAP rule',
+                                tapCode: parsed.data?.tapCode || '',
+                                intent: parsed.data?.intent || '',
+                                plan: {
+                                    trigger: parsed.data?.plan?.trigger || 'When the specified condition is met',
+                                    actions: Array.isArray(parsed.data?.plan?.actions)
+                                        ? parsed.data.plan.actions
+                                        : []
+                                },
+                                processingSteps: filteredProcessingSteps,
+                                timestamp: new Date().toISOString()
+                            });
+
+                            if (parsed.data?.stats) {
+                                setStats((prev) => ({
+                                    tokens: prev.tokens + (parsed.data.stats.tokens || 0),
+                                    price: prev.price + (parsed.data.stats.price || 0),
+                                    provider: parsed.data.stats.provider || prev.provider
+                                }));
+                                        }
+                                    } else if (parsed.type === 'error') {
+                            streamCompleted = true;
+                            removeMessageById(processingMessageId);
+                            appendMessages([{
+                                id: createMessageId(),
+                                                role: 'device_error',
+                                                content: parsed.message || 'Unknown error from server',
+                                                details: parsed.details || {},
+                                                timestamp: new Date().toISOString()
+                            }]);
+                            showNotice('error', parsed.message || 'Unable to complete this request.');
+                        }
+                    } catch (parseError) {
+                        console.error('Error parsing SSE data:', parseError);
+                    }
+                };
+
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+
+                    if (activeRequestIdRef.current !== requestId) {
+                        abortController.abort();
+                        break;
+                    }
+
+                    buffer += decoder.decode(value, { stream: true });
+                    buffer = processSSEChunk(buffer, handleSSEPayload);
+                }
+
+                if (buffer.trim()) {
+                    processSSEChunk(`${buffer}\n\n`, handleSSEPayload);
+                }
+
+                if (!streamCompleted && activeRequestIdRef.current === requestId) {
+                    removeMessageById(processingMessageId);
+                    appendMessages([{
+                        id: createMessageId(),
+                        role: 'error',
+                        content: 'Stream ended before completion. Please retry.',
+                        timestamp: new Date().toISOString()
+                    }]);
+                    showNotice('warning', 'Request stream ended unexpectedly. Please retry.');
+                }
+                } catch (error) {
+                if (error.name === 'AbortError' && activeRequestIdRef.current !== requestId) {
+                    return;
+                }
+
+                console.error('Error sending message:', error);
+                removeMessageById(processingMessageId);
+                appendMessages([{
+                    id: createMessageId(),
+                            role: 'error',
+                            content: `Sorry, I encountered an error: ${error.message}`,
+                            timestamp: new Date().toISOString()
+                }]);
+                showNotice('error', `Generation failed: ${error.message}`);
+                } finally {
+                if (activeRequestIdRef.current === requestId) {
+                    setIsLoading(false);
+                    activeRequestIdRef.current = null;
+                    activeAbortRef.current = null;
+                }
+            }
+        };
+
+        //处理用户对生成的TAP代码的确认操作（批准、修改、取消）
+        const handleConfirm = async (message, action) => {
+            const targetMessage = message && typeof message === 'object'
+                ? message
+                : messages.find((msg) => msg.id === message);
+            if (!targetMessage) {
+                showNotice('error', 'Target message not found.');
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/confirm-action`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        action: action,
+                        messageId: targetMessage.id || null,
+                        tapCode: targetMessage.tapCode
+                    }),
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    console.log('Action confirmed:', data);
+
+                    if (action === 'approve') {
+                        showNotice('success', 'TAP code has been deployed successfully.');
+                    } else if (action === 'modify') {
+                        setInput('I would like to make some changes...');
+                        showNotice('info', 'Please describe what you want to modify.');
+                    } else if (action === 'cancel') {
+                        showNotice('warning', 'TAP code deployment has been cancelled.');
+                    }
+                } else {
+                    const errorData = await response.json();
+                    showNotice('error', `Failed to confirm action: ${errorData.message}`);
+                }
+            } catch (error) {
+                console.error('Error confirming action:', error);
+                showNotice('error', `Failed to confirm action: ${error.message}`);
+            }
+        };
+
+        //根据设备类型返回对应的emoji图标
+        const getDeviceIcon = (type) => {
+            const icons = {
+                'light': '💡',
+                'motion_sensor': '📡',
+                'camera': '📷',
+                'temperature_humidity_sensor': '🌡️',
+                'air_conditioner': '❄️',
+                'plug': '🔌',
+                'robot_vacuum': '🤖',
+                'fan': '🌀',
+                'doorbell': '🔔',
+                'door_window_sensor': '🚪'
+            };
+            return icons[type] || '📍';
+        };
+
+        //返回设备类型的可读名称
+        const getDeviceTypeName = (type) => {
+            const names = {
+                'light': 'Light',
+                'motion_sensor': 'Motion Sensor',
+                'camera': 'Camera',
+                'temperature_humidity_sensor': 'Temp/Humidity',
+                'air_conditioner': 'AC',
+                'plug': 'Smart Plug',
+                'robot_vacuum': 'Vacuum',
+                'fan': 'Fan',
+                'doorbell': 'Doorbell',
+                'door_window_sensor': 'Door/Window'
+            };
+            return names[type] || type;
+        };
+
+        //按照房间分组设备
+        const devicesByRoom = useMemo(() => {
+            const rooms = {};
+            devices.forEach(device => {
+                if (!rooms[device.area]) {
+                    rooms[device.area] = [];
+                }
+                rooms[device.area].push(device);
+            });
+            return rooms;
+        }, [devices]);
+
+        const visibleMessages = useMemo(() => {
+            if (showAllMessages || messages.length <= renderWindowSize) {
+                return messages;
+            }
+            return messages.slice(-renderWindowSize);
+        }, [messages, showAllMessages, renderWindowSize]);
+
+                return (
+            <div className="container">
+                <div 
+                    className={`sidebar ${isSidebarCollapsed?'collapsed':''}`}
+                >
+                    <div className="logo-section">
+                                <button
+                            className="toggle-sidebar-btn"
+                            onClick={() =>setIsSidebarCollapsed(!isSidebarCollapsed)}
+                            title={isSidebarCollapsed?"展开侧边栏":"折叠侧边栏"}
+                                >
+                                </button>
+
+                        {!isSidebarCollapsed &&(
+                            <>
+                        <div className="logo-container">
+                            <div className="logo">🏠</div>
+                            <div className="logo-text">
+                                    <h1>HausRAGen</h1>
+                                <p>RAG-based TAP Generator</p>
+                            </div>
+                        </div>
+
+                        <div className={`connection-status ${connectionStatus === 'connected' ? 'status-connected' : 'status-disconnected'}`}>
+                            {connectionStatus === 'connected' ? '● Connected' : '● Disconnected'}
+                        </div>
+                            </>
+                        )}
+                    </div>
+
+                    {!isSidebarCollapsed && (
+                    <div className="workspace-switcher">
+                        <button
+                            className={`ws-btn ${activeWorkspace === 'chat' ? 'ws-btn-active' : ''}`}
+                            onClick={() => setActiveWorkspace('chat')}
+                        >
+                            <span className="ws-btn-icon">💬</span>
+                            <span className="ws-btn-label">AI 对话</span>
+                        </button>
+                        <button
+                            className={`ws-btn ${activeWorkspace === 'enhanced' ? 'ws-btn-active' : ''}`}
+                            onClick={() => setActiveWorkspace('enhanced')}
+                        >
+                            <span className="ws-btn-icon">🔍</span>
+                            <span className="ws-btn-label">增强工作台</span>
+                        </button>
+                    </div>
+                    )}
+
+                    {!isSidebarCollapsed &&(<div className="sidebar-section">
+                        <div className="section-title">
+                            <h3>Usage Statistics</h3>
+                        </div>
+                        <div className="stats-grid">
+                            <div className="stat-row">
+                                <span className="stat-label">Total tokens:</span>
+                                <span className="stat-value">{stats.tokens}</span>
+                            </div>
+                            <div className="stat-row">
+                                <span className="stat-label">Total price:</span>
+                                <span className="stat-value">${stats.price.toFixed(4)}</span>
+                            </div>
+                            <div className="stat-row">
+                                <span className="stat-label">Devices loaded:</span>
+                                <span className="stat-value">{devices.length}</span>
+                            </div>
+                            <div className="stat-row">
+                                <span className="stat-label">Floor plan ID:</span>
+                                <span className="stat-value">{floorPlanId ? floorPlanId.substring(0, 20) + '...' : 'N/A'}</span>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                    <div className="sidebar-section">
+                        <div className="menu-item" onClick={() => setShowFloorPlan(!showFloorPlan)}>
+                            <span>
+                                <h3>Floor Plan</h3>
+                            </span>
+                            <span>{showFloorPlan ? '∨' : '>'}</span>
+                        </div>
+
+                        {!isSidebarCollapsed && showFloorPlan && deferSecondaryPanels && (
+                            <>
+                                <div className="view-toggle">
+                                    <button
+                                        className={`view-btn ${viewMode === 'map' ? 'active' : ''}`}
+                                        onClick={() => setViewMode('map')}
+                                    >
+                                        <h4>Map View</h4>
+                                    </button>
+                                    <button
+                                        className={`view-btn ${viewMode === 'list' ? 'active' : ''}`}
+                                        onClick={() => setViewMode('list')}
+                                    >
+                                      <h4>List View</h4>
+                                    </button>
+                                </div>
+
+                                {viewMode === 'map' ? (
+                                    <div className="floor-plan-preview">
+                                        <div className={`floor-plan-canvas ${!floorPlanImage ? 'empty' : ''}`}>
+                                            {floorPlanImage ? (
+                                                <>
+                                                    <img src={floorPlanImage} alt="Floor Plan" />
+                                                    {devices.map((device, index) => (
+                                                        <React.Fragment key={device.id || `${device.area}_${index}`}>
+                                                            <div
+                                                                className="device-marker"
+                                                                style={{
+                                                                    left: `${device.x}%`,
+                                                                    top: `${device.y}%`
+                                                                }}
+                                                                title={`${device.name} (${device.type}) in ${device.area}`}
+                                                            >
+                                                                {getDeviceIcon(device.type)}
+                                                            </div>
+                                                            <div
+                                                                className="device-label"
+                                                                style={{
+                                                                    left: `${device.x}%`,
+                                                                    top: `${device.y}%`
+                                                                }}
+                                                            >
+                                                                {device.name}
+                                                            </div>
+                                                        </React.Fragment>
+                                                    ))}
+                                                </>
+                                            ) : (
+                                                'No floor plan uploaded'
+                                            )}
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <div className="devices-list">
+                                        {Object.entries(devicesByRoom).map(([room, roomDevices]) => (
+                                            <div key={room} className="room-group">
+                                                <div className="room-title">
+                                                    {room} ({roomDevices.length})
+                                                </div>
+                                                {roomDevices.map((device, index) => (
+                                                    <div key={device.id || `${room}_${index}`} className="device-item">
+                                                        <span className="device-item-icon">
+                                                            {getDeviceIcon(device.type)}
+                                                        </span>
+                                                        <span className="device-item-name">
+                                                            {device.name}
+                                                        </span>
+                                                        <span className="device-item-type">
+                                                            {getDeviceTypeName(device.type)}
+                                                        </span>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        ))}
+                                        {devices.length === 0 && (
+                                            <div style={{ textAlign: 'center', color: '#9ca3af', padding: '20px' }}>
+                                                No devices loaded
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
+                            </>
+                        )}
+                    </div>
+
+                    {!isSidebarCollapsed && deferSecondaryPanels && (<div className="sidebar-section">
+                        <div className="section-title">
+                            <h3>Floor Plan Management</h3>
+                        </div>
+                        {savedFloorPlans.length > 0 && (
+                            <div className="saved-items-list">
+                                <div className="saved-items-label">Saved Plans ({savedFloorPlans.length})</div>
+                                {savedFloorPlans.map(fp => (
+                                    <div key={fp.id} className={`saved-item ${floorPlanId === fp.id ? 'active' : ''}`}>
+                                        <div className="saved-item-info" onClick={() => handleSelectFloorPlan(fp)}>
+                                            <span className="saved-item-name">{fp.name}</span>
+                                            {fp.description && <span className="saved-item-desc">{fp.description}</span>}
+                                        </div>
+                                        <button className="saved-item-delete" onClick={(e) => { e.stopPropagation(); handleDeleteFloorPlan(fp.id); }} title="Delete">✕</button>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                        <div className="upload-section">
+                            <div
+                                className={`upload-btn ${isUploadingFloorPlan ? 'uploading' : ''}`}
+                                onClick={() => !isUploadingFloorPlan && floorPlanInputRef.current.click()}
+                            >
+                                {isUploadingFloorPlan ? '⏳ Uploading...' : '+ Upload Floor Plan (SVG only)'}
+                                {!isUploadingFloorPlan && (
+                                    <input
+                                        ref={floorPlanInputRef}
+                                        type="file"
+                                        accept=".svg,image/svg+xml"
+                                        onChange={handleFloorPlanUpload}
+                                    />
+                                )}
+
+                            </div>
+                        </div>
+
+                        <p className="upload-desc">
+                            Upload an SVG floor plan to visualize your smart home layout
+                        </p>
+                    </div>
+                    )}
+
+                    <div className="sidebar-section">
+                        <div className="section-title">
+                            <h3>Device Mapping</h3>
+                        </div>
+
+                        {savedDeviceMappings.length > 0 && (
+                            <div className="saved-items-list">
+                                <div className="saved-items-label">Saved Mappings ({savedDeviceMappings.length})</div>
+                                {savedDeviceMappings.map((dm, idx) => {
+                                    const fp = savedFloorPlans.find(p => p.id === dm.floorPlanId);
+                                    return (
+                                        <div key={idx} className="saved-item">
+                                            <div className="saved-item-info">
+                                                <span className="saved-item-name">{fp ? fp.name : dm.floorPlanId}</span>
+                                                <span className="saved-item-desc">{dm.devices ? dm.devices.length : 0} devices</span>
+                                            </div>
+                                            <button className="saved-item-delete" onClick={() => handleDeleteDeviceMapping(dm.floorPlanId)} title="Delete">✕</button>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        )}
+
+                        {editingDeviceMapping ? (
+                            <div className="device-editor">
+                                <div className="device-editor-header">
+                                    <h4>Edit Devices ({editDeviceList.length})</h4>
+                                    <div className="device-editor-actions">
+                                        <button className="device-editor-add" onClick={handleAddEditDevice}>+ Add Device</button>
+                                        <button className="device-editor-save" onClick={handleSaveEditDeviceMapping}>Save</button>
+                                        <button className="device-editor-cancel" onClick={() => setEditingDeviceMapping(false)}>Cancel</button>
+                                    </div>
+                                </div>
+                                <div className="device-editor-list">
+                                    {editDeviceList.map((d, idx) => (
+                                        <div key={idx} className="device-editor-row">
+                                            <input
+                                                type="text"
+                                                className="device-editor-input"
+                                                placeholder="entity_id (e.g. light.bedroom)"
+                                                value={d.entity_id}
+                                                onChange={(e) => handleEditDeviceChange(idx, 'entity_id', e.target.value)}
+                                            />
+                                            <select
+                                                className="device-editor-select"
+                                                value={d.area}
+                                                onChange={(e) => handleEditDeviceChange(idx, 'area', e.target.value)}
+                                            >
+                                                <option value="">area</option>
+                                                <option value="balcony">balcony</option>
+                                                <option value="living_room">living_room</option>
+                                                <option value="bedroom">bedroom</option>
+                                                <option value="bedroom2">bedroom2</option>
+                                                <option value="kitchen">kitchen</option>
+                                                <option value="bathroom1">bathroom1</option>
+                                                <option value="bathroom2">bathroom2</option>
+                                                <option value="entrance">entrance</option>
+                                                <option value="study">study</option>
+                                                <option value="dining_room">dining_room</option>
+                                            </select>
+                                            <select
+                                                className="device-editor-select"
+                                                value={d.device_type}
+                                                onChange={(e) => handleEditDeviceChange(idx, 'device_type', e.target.value)}
+                                            >
+                                                <option value="light">light</option>
+                                                <option value="switch">switch</option>
+                                                <option value="plug">plug</option>
+                                                <option value="air_conditioner">AC</option>
+                                                <option value="temperature_humidity_sensor">sensor</option>
+                                                <option value="motion_sensor">motion</option>
+                                                <option value="camera">camera</option>
+                                                <option value="fan">fan</option>
+                                                <option value="robot_vacuum">vacuum</option>
+                                                <option value="doorbell">doorbell</option>
+                                                <option value="door_window_sensor">door</option>
+                                            </select>
+                                            <button className="device-editor-remove" onClick={() => handleRemoveEditDevice(idx)}>✕</button>
+                                        </div>
+                                    ))}
+                                    {editDeviceList.length === 0 && (
+                                        <p className="device-editor-empty">No devices. Click "+ Add Device" to add one.</p>
+                                    )}
+                                </div>
+                            </div>
+                        ) : (
+                            <>
+                                {devices.length > 0 && (
+                                    <div className="inline-edit-hint">
+                                        <span>{devices.length} device(s) loaded for current plan</span>
+                                        <button className="inline-edit-btn" onClick={() => handleEditDeviceMapping(devices, floorPlanId)}>
+                                            ✎ Edit
+                                        </button>
+                                    </div>
+                                )}
+                        <div className="upload-section">
+                            <div
+                                className={`upload-btn ${!floorPlanUploaded ? 'disabled' : ''}`}
+                                onClick={() => floorPlanUploaded && deviceMappingInputRef.current.click()}
+                            >
+                                + Upload Device Mapping (JSON only)
+                                {floorPlanUploaded && (
+                                    <input
+                                        ref={deviceMappingInputRef}
+                                        type="file"
+                                        accept=".json,application/json"
+                                        onChange={handleDeviceMappingUpload}
+                                    />
+                                )}
+                            </div>
+                            <p className="upload-desc">
+                                {floorPlanUploaded
+                                            ? 'JSON: [["entity_id","area","type"],...] or { "devices": [{ "entity_id","area","device_type" }] }'
+                                            : 'Please upload a floor plan first'}
+                            </p>
+                        </div>
+                            </>
+                        )}
+                    </div>
+
+                    <div className="sidebar-section">
+                        <div className="menu-item">
+                            <span>
+                                <h3>Codebase (RAG)</h3>
+                            </span>
+                        </div>
+                        {!isSidebarCollapsed && deferSecondaryPanels && (
+                        <div className="upload-btn" style={{marginTop: '12px'}}>
+                            + Add TAP Code to Knowledge
+                        </div>
+                        )}
+                    </div>
+                </div>
+
+                <div className="main-content">
+                    {activeWorkspace === 'enhanced' ? (
+                        <iframe
+                            src="/rag-enhanced.html"
+                            title="增强工作台"
+                            className="enhanced-iframe"
+                        />
+                    ) : (
+                    <>
+                    <div className={`header ${messages.length>0? 'compact':''}`}>
+                        <div className="header-left">
+                        <h2>Smart Home Automation Assistant</h2>
+                        <p>Powered by Retrieval-Augmented Generation</p>
+                        </div>
+                        <div className="header-right">
+                            <button className="nav-jump-btn" onClick={() => setShowSettings(!showSettings)} title="Settings">
+                                {showSettings ? '✕ Close' : '⚙ Settings'}
+                            </button>
+                            <span className="header-label"><h3>AI Provider</h3></span>
+                            <select
+                                className="select-box select-box--sm"
+                                value={activeProvider}
+                                onChange={(e) => setActiveProvider(e.target.value)}
+                            >
+                                {Object.entries(providerConfig).map(([key, cfg]) => (
+                                    <option key={key} value={key} disabled={!cfg.configured}>
+                                        {cfg.name}{cfg.configured ? '' : ' (not configured)'}
+                                    </option>
+                                ))}
+                            </select>
+                            {providerConfig[activeProvider] && providerConfig[activeProvider].configured && (
+                                <span className="provider-badge" title={`Model: ${providerConfig[activeProvider].model}`}>
+                                    {providerConfig[activeProvider].model}
+                                </span>
+                            )}
+                        </div>
+                    </div>
+
+                    {uiNotice && (
+                        <div className={`notice-banner notice-${uiNotice.type || 'info'}`}>
+                            {uiNotice.text}
+                        </div>
+                    )}
+
+                    {showSettings && (
+                        <div className="settings-panel">
+                            <div className="settings-header">
+                                <h3>Settings</h3>
+                                <button className="settings-close-btn" onClick={() => setShowSettings(false)}>✕</button>
+                            </div>
+                            <div className="settings-content">
+                                <div className="settings-section">
+                                    <h4>AI Providers</h4>
+                                    <p className="settings-hint">直接输入 API Key 和模型名称，保存后立即切换并生效。</p>
+                                    <div className="provider-list">
+                                        {Object.entries(providerConfig).map(([key, cfg]) => (
+                                            <div key={key} className={`provider-item ${cfg.configured ? 'configured' : 'not-configured'} ${editingApiKey[key] ? 'provider-item--editing' : ''}`}>
+                                                <div className="provider-info">
+                                                    <span className="provider-name">{cfg.name}</span>
+                                                    <span className="provider-status">
+                                                        {cfg.configured ? '✅' : '❌'}
+                                                    </span>
+                                                </div>
+                                                {cfg.configured && cfg.model && (
+                                                    <div className="provider-model">
+                                                        当前模型: <strong>{cfg.model}</strong>
+                                                    </div>
+                                                )}
+                                                <div className="provider-edit-fields">
+                                                    <input
+                                                        type="password"
+                                                        className="settings-input"
+                                                        placeholder={`${cfg.name} API Key`}
+                                                        value={editingApiKey[key] || ''}
+                                                        onChange={(e) => setEditingApiKey(prev => ({ ...prev, [key]: e.target.value }))}
+                                                        autoComplete="off"
+                                                    />
+                                                    <input
+                                                        type="text"
+                                                        className="settings-input settings-input--model"
+                                                        placeholder="模型名称（可选，留空则使用默认）"
+                                                        value={editingModel[key] || ''}
+                                                        onChange={(e) => setEditingModel(prev => ({ ...prev, [key]: e.target.value }))}
+                                                        autoComplete="off"
+                                                    />
+                                                    <button
+                                                        className={`settings-apply-btn ${applyingProvider === key ? 'loading' : ''} ${apiKeySaved && activeProvider === key ? 'success' : ''}`}
+                                                        onClick={() => applyProviderConfig(key)}
+                                                        disabled={applyingProvider === key || !editingApiKey[key]}
+                                                    >
+                                                        {applyingProvider === key ? '保存中...' : (apiKeySaved && activeProvider === key ? '✅ 已切换' : '确定并切换')}
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                                <div className="settings-section">
+                                    <h4>About HausRAGen v2.0</h4>
+                                    <p className="settings-hint">Multi-provider smart home automation TAP generator. Supports Claude (PoloAPI), DeepSeek, MiniMax, GLM (Zhipu), Kimi (Moonshot), and Qwen (Alibaba).</p>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    <div className={`chat-area ${messages.length ===0 ? 'chat-area--empty':''}`} ref={chatAreaRef}>
+                        {messages.length === 0 ? (
+                            <div className="welcome-message">
+                                Welcome to HausRAGen! I'm your RAG-based assistant for generating enhanced TAPs. Describe your smart home automation needs, and I'll search similar patterns and generate optimized code for you.
+                            </div>
+                        ) : (
+                            <div className="message-container">
+                                {messages.length > renderWindowSize && (
+                                    <div className="chat-performance-hint">
+                                        <span>
+                                            Showing {visibleMessages.length} of {messages.length} messages for faster rendering.
+                                        </span>
+                                        <button onClick={() => setShowAllMessages((prev) => !prev)}>
+                                            {showAllMessages ? 'Show Recent' : 'Show All'}
+                                        </button>
+                                    </div>
+                                )}
+                                {visibleMessages.map((message, index) => (
+                                    <MessageItem
+                                        key={message.id || index}
+                                        message={message}
+                                        onConfirm={handleConfirm}
+                                    />
+                                ))}
+                            </div>
+                        )}
+
+                        {isLoading && (
+                            <div className="loading-indicator">
+                                <div className="spinner"></div>
+                                <span>Processing your request...</span>
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="input-area">
+                        <div className="input-container">
+                            <input
+                                type="text"
+                                className="input-box"
+                                placeholder="Describe your smart home automation needs..."
+                                value={input}
+                                onChange={(e) => setInput(e.target.value)}
+                                onKeyDown={(e) => e.key === 'Enter' && handleSend()}
+                                disabled={isLoading}
+                            />
+                            <button
+                                className="send-btn"
+                                onClick={handleSend}
+                                disabled={isLoading || !input.trim()}
+                            >
+                                ➤
+                            </button>
+                        </div>
+                        <p className="example-text">
+                            Example: "On weekday mornings around 7 AM, turn on the kitchen and living room lights. If the bedroom 2 temperature is below 18°C, turn on the air conditioner to warm up the space before you get up."
+                        </p>
+                    </div>
+                    </>
+                    )}
+                </div>
+            </div>
+        );
+    }
+
+    ReactDOM.render(<HausRAGen />, document.getElementById('root'), () => {
+        const bootScreen = document.getElementById('boot-screen');
+        const root = document.getElementById('root');
+
+        if (root) {
+            root.classList.remove('app-hidden');
+        }
+        if (bootScreen) {
+            bootScreen.hidden = true;
+        }
+        document.body.classList.remove('app-booting');
+    });
+</script>
+</body>
+</html>
