@@ -1,11 +1,11 @@
 module.exports = {
   apps: [
-    // ─── Python ML Service (HomeGenii) ───────────────────────────────────────
+    // ─── Python ML Service (HausRAGen) ───────────────────────────────────────
     {
       name: 'hausragen-ml',
       script: 'C:\\Users\\wblxr\\anaconda3\\envs\\used_pytorch\\python.exe',
       args: 'app.py',
-      cwd: './HomeGenii',
+      cwd: './HausRAGen',
 
       // 环境变量
       env: {

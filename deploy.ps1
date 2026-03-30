@@ -1,5 +1,5 @@
 # =========================================================
-#  HomeGenii Deployment Script
+#  HausRAGen Deployment Script
 #  Supports local run and PM2 process management
 #  Contains Python ML service and Node.js API service
 # =========================================================
@@ -20,11 +20,24 @@ function Write-Info($msg) { Write-Host "    $msg" -ForegroundColor Gray }
 
 # ---- Banner ----
 function Show-Banner {
+    $bannerLines = @(
+        '===============================================================',
+        '===============================================================',
+        '  _    _                 _____  ___   ____',
+        ' | |  | |               | ___ \/ _ \ |  __ \',
+        ' | |__| | __ _ _   _ ___| |_/ / /_\ \| |  \/  ___   _ __',
+        ' |  __  |/ _` | | | / __|    /|  _  || | __  / _ \ | __  \',
+        ' | |  | | (_| | |_| \__ \ |\ \| | | || |_\ \ |  __/| | | |',
+        ' |_|  |_|\__,_|\__,_|___/_| \_\_| |_/ \____/  \___||_| |_|',
+        '===============================================================',
+        '==============================================================='
+    )
+
     Write-Host ""
-    Write-Host "  HausRAGen - Smart Home Automation Assistant" -ForegroundColor White
-    Write-Host "  Deployment Script v3.0" -ForegroundColor Gray
-    Write-Host "  Services: ML (port 5001) | API (port 3003)" -ForegroundColor Gray
-    Write-Host ("=" * 56)
+    foreach ($line in $bannerLines) {
+        Write-Host $line -ForegroundColor Cyan
+    }
+    Write-Host "                         HausRAGen v3.0" -ForegroundColor Green
     Write-Host ""
 }
 
@@ -271,7 +284,7 @@ function Manage-API {
             Write-Success "API service stopped"
         }
         "3" {
-            & "$env:APPDATA\npm\pm2.cmd" restart hausragen-backend
+            & "$env:APPDATA\npm\pm2.cmd" start $ecosystemFile --only hausragen-backend
             Write-Success "API service restarted"
         }
         "4" {

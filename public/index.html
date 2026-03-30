@@ -2710,6 +2710,8 @@ select {
     const createMessageId = () => `msg_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     const idleCallback = window.requestIdleCallback || ((callback) => window.setTimeout(() => callback({ didTimeout: false, timeRemaining: () => 16 }), 1));
     const cancelIdleCallbackSafe = window.cancelIdleCallback || window.clearTimeout;
+    /** Remember last provider the user applied (API) or selected in the header; restored on reload if still configured. */
+    const HAUSRAGEN_LAST_AI_PROVIDER_KEY = 'hausragenLastAiProvider';
 
     const MessageItem = React.memo(function MessageItem({ message, onConfirm }) {
         if (message.role === 'user') {
@@ -2940,6 +2942,25 @@ select {
         return { ok: false, error: 'Unrecognized list format', tuples: [] };
     }
 
+    function pickActiveAiProviderKey(providers, serverDefault) {
+        let preferred = null;
+        try {
+            preferred = localStorage.getItem(HAUSRAGEN_LAST_AI_PROVIDER_KEY);
+        } catch (_) { /* private mode */ }
+        const fallback = serverDefault || 'polo';
+        if (preferred && providers[preferred]?.configured) {
+            return preferred;
+        }
+        if (providers[fallback]?.configured) {
+            return fallback;
+        }
+        const firstConfigured = Object.keys(providers).find((k) => providers[k]?.configured);
+        if (firstConfigured) {
+            return firstConfigured;
+        }
+        return fallback;
+    }
+
     function HausRAGen() {
         const generateId=()=>'msg_'+Date.now()+'_'+Math.random().toString(36).slice(2,9);
         //用户输入的文本
@@ -2960,7 +2981,13 @@ select {
         const [showFloorPlan, setShowFloorPlan] = useState(true);
         // Omit unless user sets a real model name; never send a fake default (breaks DeepSeek etc.)
         const [selectedModel, setSelectedModel] = useState('');
-        const [activeProvider, setActiveProvider] = useState('polo');
+        const [activeProvider, setActiveProvider] = useState(() => {
+            try {
+                return localStorage.getItem(HAUSRAGEN_LAST_AI_PROVIDER_KEY) || 'polo';
+            } catch (_) {
+                return 'polo';
+            }
+        });
         const [providerConfig, setProviderConfig] = useState({});
         const [editingApiKey, setEditingApiKey] = useState({}); // { [providerKey]: string }
         const [editingModel, setEditingModel] = useState({}); // { [providerKey]: string }
@@ -3119,10 +3146,11 @@ select {
                 const res = await fetch(`${API_BASE_URL}/api/config`);
                 if (res.ok) {
                     const data = await res.json();
-                    setProviderConfig(data.providers || {});
-                    setActiveProvider(data.defaultProvider || 'polo');
-                    setEditingApiKey('');
-                    setEditingModel('');
+                    const providers = data.providers || {};
+                    setProviderConfig(providers);
+                    setActiveProvider(pickActiveAiProviderKey(providers, data.defaultProvider));
+                    setEditingApiKey({});
+                    setEditingModel({});
                 }
             } catch (e) {
                 console.warn('Failed to load server config:', e.message);
@@ -3147,6 +3175,9 @@ select {
                 const data = await res.json();
                 if (data.success) {
                     showNotice('success', `已切换到 ${data.message}`);
+                    try {
+                        localStorage.setItem(HAUSRAGEN_LAST_AI_PROVIDER_KEY, providerKey);
+                    } catch (_) { /* private mode */ }
                     setActiveProvider(providerKey);
                     setProviderConfig(prev => ({
                         ...prev,
@@ -3171,7 +3202,21 @@ select {
                 const res = await fetch(`${API_BASE_URL}/api/floor-plans`);
                 if (res.ok) {
                     const data = await res.json();
-                    setSavedFloorPlans(data.floorPlans || []);
+                    const plans = data.floorPlans || [];
+                    setSavedFloorPlans(plans);
+
+                    // Auto-select last used floor plan after loading
+                    const lastPlanId = localStorage.getItem('lastFloorPlanId');
+                    if (lastPlanId && plans.length > 0) {
+                        const lastPlan = plans.find(p => p.id === lastPlanId);
+                        if (lastPlan) {
+                            handleSelectFloorPlan(lastPlan, false); // false = don't save again
+                        } else if (plans.length > 0) {
+                            handleSelectFloorPlan(plans[0], false);
+                        }
+                    } else if (plans.length > 0) {
+                        handleSelectFloorPlan(plans[0], false);
+                    }
                 }
             } catch (e) {
                 console.warn('Failed to load floor plans:', e.message);
@@ -3246,7 +3291,7 @@ select {
             }
         };
 
-        const handleSelectFloorPlan = async (plan) => {
+        const handleSelectFloorPlan = async (plan, saveToStorage = true) => {
             // Clean up previous object URL
             if (floorPlanObjectUrlRef.current) {
                 URL.revokeObjectURL(floorPlanObjectUrlRef.current);
@@ -3264,6 +3309,12 @@ select {
                     setFloorPlanUploaded(true);
                     setFloorPlanName(plan.name || '');
                     setFloorPlanDescription(plan.description || '');
+
+                    // Save last selected plan ID to localStorage
+                    if (saveToStorage) {
+                        localStorage.setItem('lastFloorPlanId', plan.id);
+                    }
+
                     // Load associated device mapping
                     await loadDevicesForFloorPlan(plan.id);
                     showNotice('success', `Loaded: ${plan.name}`);
@@ -4218,7 +4269,13 @@ select {
                             <select
                                 className="select-box select-box--sm"
                                 value={activeProvider}
-                                onChange={(e) => setActiveProvider(e.target.value)}
+                                onChange={(e) => {
+                                    const v = e.target.value;
+                                    try {
+                                        localStorage.setItem(HAUSRAGEN_LAST_AI_PROVIDER_KEY, v);
+                                    } catch (_) { /* private mode */ }
+                                    setActiveProvider(v);
+                                }}
                             >
                                 {Object.entries(providerConfig).map(([key, cfg]) => (
                                     <option key={key} value={key} disabled={!cfg.configured}>

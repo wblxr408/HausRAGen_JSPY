@@ -1,6 +1,6 @@
 # HausRAGen ML Service
 
-> HomeGenii 算法引擎，独立 Python 微服务，供 HausRAGen Node.js 后端通过 HTTP 调用。
+> HausRAGen 算法引擎，独立 Python 微服务，供 HausRAGen Node.js 后端通过 HTTP 调用。
 
 ## 环境
 
@@ -19,13 +19,13 @@ pip install transformers scikit-learn flask flask-cors regex
 
 ```bash
 conda activate used_pytorch
-python HomeGenii/app.py
+python HausRAGen/app.py
 ```
 
 或直接双击运行：
 
 ```
-HomeGenii/run.bat
+HausRAGen/run.bat
 ```
 
 ## API 端点
@@ -69,7 +69,7 @@ curl -X POST http://localhost:5001/semantic-cluster ^
 ## 目录结构
 
 ```
-HomeGenii/
+HausRAGen/
 ├── app.py                      # Flask HTTP API（入口）
 ├── run.bat                     # 一键启动脚本
 ├── semanticClustering.py       # BERT + GNN 语义聚类

@@ -37,9 +37,9 @@ uploads/
 *.json.bak
 
 # Model files (large binaries)
-HomeGenii/models/
-HomeGenii/dataset/output.json
-HomeGenii/__pycache__/
+HausRAGen/models/
+HausRAGen/dataset/output.json
+HausRAGen/__pycache__/
 
 # Build artifacts
 dist/

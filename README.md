@@ -1,4 +1,4 @@
-# HomeGenii 部署指南
+# HausRAGen 部署指南
 
 本指南提供两种部署方案,您可以根据需求选择:
 
@@ -418,7 +418,7 @@ fetch(`${API_BASE_URL}/api/upload/floorplan`, {
 ```markdown
 ## 🌐 在线演示
 
-访问地址: [HomeGenii Demo](https://your-deployment-url.com)
+访问地址: [HausRAGen Demo](https://your-deployment-url.com)
 ```
 
 1. **仓库 About 设置**

@@ -1,3 +1,5 @@
+require('dotenv').config();
+
 const express = require('express');
 const multer = require('multer');
 const path = require('path');
@@ -8,7 +10,21 @@ const axios = require('axios');
 const app = express();
 const PORT = process.env.PORT || 3003;
 
-require('dotenv').config();
+// Detect placeholder API keys like "your-xxx-api-key-here"
+const PLACEHOLDER_KEY_PATTERNS = [
+    /^your[\-_]/i, /[\-_]your$/i, /placeholder/i,
+    /^xxx[\-_]/i, /^test[\-_]/i, /^sample[\-_]/i,
+    /^fake[\-_]/i, /^demo[\-_]/i, /^dummy[\-_]/i,
+    /your\s+api\s*key/i, /api\s*key\s*here/i,
+    /^please\s+replace/i
+];
+function isRealApiKey(key) {
+    if (!key || typeof key !== 'string') return false;
+    const trimmed = key.trim();
+    if (!trimmed) return false;
+    if (trimmed.length < 8) return false;
+    return !PLACEHOLDER_KEY_PATTERNS.some(p => p.test(trimmed));
+}
 
 // =========================================================
 //  Multi-Provider AI Configuration
@@ -20,7 +36,7 @@ const PROVIDERS = {
         key: process.env.POLO_API_KEY,
         url: process.env.POLO_API_URL || 'https://work.poloapi.com/v1/messages',
         model: process.env.POLO_MODEL || 'claude-sonnet-4-20250514',
-        enabled: process.env.POLO_ENABLED !== 'false' && !!process.env.POLO_API_KEY,
+        enabled: isRealApiKey(process.env.POLO_API_KEY),
         header: 'Bearer'
     },
     deepseek: {
@@ -28,7 +44,7 @@ const PROVIDERS = {
         key: process.env.DEEPSEEK_API_KEY,
         url: process.env.DEEPSEEK_API_URL || 'https://api.deepseek.com/v1/chat/completions',
         model: process.env.DEEPSEEK_MODEL || 'deepseek-chat',
-        enabled: process.env.DEEPSEEK_ENABLED !== 'false' && !!process.env.DEEPSEEK_API_KEY,
+        enabled: isRealApiKey(process.env.DEEPSEEK_API_KEY),
         header: 'Bearer'
     },
     minimax: {
@@ -36,7 +52,7 @@ const PROVIDERS = {
         key: process.env.MINIMAX_API_KEY,
         url: process.env.MINIMAX_API_URL || 'https://api.minimax.chat/v1/text/chatcompletion_v2',
         model: process.env.MINIMAX_MODEL || 'abab6.5s-chat',
-        enabled: process.env.MINIMAX_ENABLED !== 'false' && !!process.env.MINIMAX_API_KEY,
+        enabled: isRealApiKey(process.env.MINIMAX_API_KEY),
         header: 'Bearer'
     },
     glm: {
@@ -44,7 +60,7 @@ const PROVIDERS = {
         key: process.env.GLM_API_KEY,
         url: process.env.GLM_API_URL || 'https://open.bigmodel.cn/api/paas/v4/chat/completions',
         model: process.env.GLM_MODEL || 'glm-4-flash',
-        enabled: process.env.GLM_ENABLED !== 'false' && !!process.env.GLM_API_KEY,
+        enabled: isRealApiKey(process.env.GLM_API_KEY),
         header: 'Bearer'
     },
     kimi: {
@@ -52,7 +68,7 @@ const PROVIDERS = {
         key: process.env.KIMI_API_KEY,
         url: process.env.KIMI_API_URL || 'https://api.moonshot.cn/v1/chat/completions',
         model: process.env.KIMI_MODEL || 'moonshot-v1-8k',
-        enabled: process.env.KIMI_ENABLED !== 'false' && !!process.env.KIMI_API_KEY,
+        enabled: isRealApiKey(process.env.KIMI_API_KEY),
         header: 'Bearer'
     },
     qwen: {
@@ -60,7 +76,7 @@ const PROVIDERS = {
         key: process.env.QWEN_API_KEY,
         url: process.env.QWEN_API_URL || 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions',
         model: process.env.QWEN_MODEL || 'qwen-turbo',
-        enabled: process.env.QWEN_ENABLED !== 'false' && !!process.env.QWEN_API_KEY,
+        enabled: isRealApiKey(process.env.QWEN_API_KEY),
         header: 'Bearer'
     }
 };
@@ -469,9 +485,9 @@ app.get('/api/config', (req, res) => {
     const config = {};
     Object.entries(PROVIDERS).forEach(([key, p]) => {
         config[key] = {
-            name: p.name, enabled: p.enabled, configured: !!p.key,
+            name: p.name, enabled: p.enabled, configured: isRealApiKey(p.key),
             model: p.model,
-            keyHint: p.key ? p.key.substring(0, 6) + '...' : null
+            keyHint: isRealApiKey(p.key) ? p.key.substring(0, 6) + '...' : null
         };
     });
     res.json({ defaultProvider: DEFAULT_PROVIDER, providers: config, rooms: Object.keys(roomAreas) });
@@ -752,7 +768,7 @@ const RE_PLATFORM         = /platform[:\s]+["']?([a-zA-Z0-9_]+)["']?/i;
 // { applet:{...}, python_script:{...} }, ...
 // ]
 function parseEnhancedTapRules() {
-    const rulesFile = path.join(__dirname, 'HomeGenii', 'dataSet', 'enhanced TAP', 'Enhanced TAP.txt');
+    const rulesFile = path.join(__dirname, 'HausRAGen', 'dataSet', 'enhanced TAP', 'Enhanced TAP.txt');
     if (!fs.existsSync(rulesFile)) return [];
 
     try {
@@ -1309,33 +1325,33 @@ app.post('/api/upload-device-mapping', (req, res) => {
 });
 
 // =========================================================
-//  HomeGenii ML Service Integration
+//  HausRAGen ML Service Integration
 // =========================================================
 
 const ML_SERVICE_URL = process.env.ML_SERVICE_URL || 'http://localhost:5001';
 
-async function callHomeGenii(endpoint, body) {
+async function callHausRAGen(endpoint, body) {
     try {
         const response = await axios.post(`${ML_SERVICE_URL}${endpoint}`, body, { timeout: 120000 });
         return response.data;
     } catch (error) {
         if (error.code === 'ECONNREFUSED') {
-            throw new Error('HomeGenii ML Service is not running. Please start it with: conda activate used_pytorch && python HomeGenii/app.py');
+            throw new Error('HausRAGen ML Service is not running. Please start it with: conda activate used_pytorch && python HausRAGen/app.py');
         }
-        throw new Error(`HomeGenii ML Service error: ${error.message}`);
+            throw new Error(`HausRAGen ML Service error: ${error.message}`);
     }
 }
 
 async function ragGenerate(userInput, deviceMapping, pKey, prov) {
     const steps = [];
     const devices = deviceMapping?.devices || [];
-    const enhancedRulesFile = path.join(__dirname, 'HomeGenii', 'dataSet', 'enhanced TAP', 'Enhanced TAP.txt');
+    const enhancedRulesFile = path.join(__dirname, 'HausRAGen', 'dataSet', 'enhanced TAP', 'Enhanced TAP.txt');
 
     // Step 1: Scene classification (optional — graceful fallback if model not trained)
     let scenes = [];
     try {
         steps.push({ icon: '🎯', text: 'Classifying intent via BERT...' });
-        const classResult = await callHomeGenii('/classify', { description: userInput });
+        const classResult = await callHausRAGen('/classify', { description: userInput });
         scenes = classResult.scenes || [];
         if (scenes.length > 0) {
             steps.push({ icon: '✓', text: `Scene labels: ${scenes.join(', ')}` });
@@ -1349,7 +1365,7 @@ async function ragGenerate(userInput, deviceMapping, pKey, prov) {
     let retrievedRules = [];
     if (fs.existsSync(enhancedRulesFile)) {
         try {
-            const searchResult = await callHomeGenii('/code-search', {
+            const searchResult = await callHausRAGen('/code-search', {
                 query: userInput,
                 search_files: [enhancedRulesFile],
                 k: 5
@@ -1393,7 +1409,7 @@ async function ragGenerate(userInput, deviceMapping, pKey, prov) {
     if (retrievedRules.length > 0) {
         steps.push({ icon: '📦', text: `Compressing ${retrievedRules.length} rules via token compression...` });
         try {
-            const compResult = await callHomeGenii('/compress', { rules: retrievedRules });
+            const compResult = await callHausRAGen('/compress', { rules: retrievedRules });
             compressedContext = compResult.compressed?.map((r, i) => `Rule ${i + 1}: ${r}`).join('\n') || '';
         } catch (e) {
             compressedContext = retrievedRules.join('\n');
@@ -1403,7 +1419,7 @@ async function ragGenerate(userInput, deviceMapping, pKey, prov) {
     // Step 4: Semantic clustering (optional enhancement)
     try {
         const codeList = retrievedRules.length > 0 ? retrievedRules : ['def dummy(): pass'];
-        await callHomeGenii('/semantic-cluster', { codes: codeList, k: 5 });
+        await callHausRAGen('/semantic-cluster', { codes: codeList, k: 5 });
         steps.push({ icon: '🧠', text: 'Semantic clustering complete' });
     } catch (e) {
         // Non-critical
@@ -1494,7 +1510,7 @@ app.post('/api/generate-tap', async (req, res) => {
         let steps = [];
 
         if (useRAG !== false) {
-            // ── RAG pipeline via HomeGenii ML Service ──
+            // ── RAG pipeline via HausRAGen ML Service ──
             sendSSE(res, { type: 'step', steps: [{ icon: '🚀', text: 'Starting RAG pipeline...' }] });
             try {
                 const ragResult = await ragGenerate(userInput, deviceMapping, pKey, prov);

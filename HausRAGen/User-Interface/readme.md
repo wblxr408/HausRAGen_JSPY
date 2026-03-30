@@ -1,4 +1,4 @@
-# 🏠 HomeGenii - User Interface
+# 🏠 HausRAGen - User Interface
 
 **Smart Home Automation Assistant powered by Retrieval-Augmented Generation (RAG)**
 
@@ -8,7 +8,7 @@ A sophisticated web application that generates TAP (Trigger-Action Programming) 
 
 ## 🎯 Overview
 
-HomeGenii is a frontend interface that allows users to:
+HausRAGen is a frontend interface that allows users to:
 
 - Describe smart home automation needs in natural language
 - Visualize floor plans with device locations
@@ -104,7 +104,7 @@ Only approved enhanced TAPs are allowed to add to knowledge base
 
 ## 🏠 Real-World Deployment with Home Assistant
 
-> **Note:** This frontend demo showcases HomeGenii's core functionality using static file uploads. In actual production experiments, the system directly integrates with Home Assistant to fetch device information and deploy automation code automatically.
+> **Note:** This frontend demo showcases HausRAGen's core functionality using static file uploads. In actual production experiments, the system directly integrates with Home Assistant to fetch device information and deploy automation code automatically.
 
 ### How It Works in Production
 
@@ -166,4 +166,4 @@ def create_automation_via_api(automation_config):
 
 ## 📄 License
 
-This project is part of the HomeGenii smart home automation system.
+This project is part of the HausRAGen smart home automation system.
