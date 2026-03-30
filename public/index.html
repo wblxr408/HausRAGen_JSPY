@@ -1014,6 +1014,32 @@ body.app-booting {
             to { transform: rotate(360deg); }
         }
 
+        .cancel-btn {
+            background: #ef4444;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 38px;
+            height: 38px;
+            font-size: 16px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            transition: background 0.15s, transform 0.1s;
+            padding: 0;
+        }
+
+        .cancel-btn:hover {
+            background: #dc2626;
+            transform: scale(1.05);
+        }
+
+        .cancel-btn:active {
+            transform: scale(0.97);
+        }
+
         .response-card {
             background: #f8f9fa;
             border: 1px solid #e5e7eb;
@@ -3465,6 +3491,13 @@ select {
             }
         };
 
+        //取消正在进行的生成请求
+        const handleCancel = () => {
+            if (activeAbortRef.current) {
+                activeAbortRef.current.abort();
+            }
+        };
+
         //发送用户请求到后端生成TAP代码，使用SSE流式接收响应
         const handleSend = async () => {
             if (!input.trim() || isLoading) return;
@@ -4181,7 +4214,7 @@ select {
                             <button className="nav-jump-btn" onClick={() => setShowSettings(!showSettings)} title="Settings">
                                 {showSettings ? '✕ Close' : '⚙ Settings'}
                             </button>
-                            <span className="header-label"><h3>AI Provider</h3></span>
+                            <span className="header-label"><h3>{providerConfig[activeProvider]?.name || 'AI Provider'}</h3></span>
                             <select
                                 className="select-box select-box--sm"
                                 value={activeProvider}
@@ -4305,22 +4338,32 @@ select {
 
                     <div className="input-area">
                         <div className="input-container">
+                            {isLoading ? (
+                                <button
+                                    className="cancel-btn"
+                                    onClick={handleCancel}
+                                    title="Cancel generation"
+                                >
+                                    ■
+                                </button>
+                            ) : (
+                                <button
+                                    className="send-btn"
+                                    onClick={handleSend}
+                                    disabled={!input.trim()}
+                                >
+                                    ➤
+                                </button>
+                            )}
                             <input
                                 type="text"
                                 className="input-box"
                                 placeholder="Describe your smart home automation needs..."
                                 value={input}
                                 onChange={(e) => setInput(e.target.value)}
-                                onKeyDown={(e) => e.key === 'Enter' && handleSend()}
+                                onKeyDown={(e) => e.key === 'Enter' && !isLoading && input.trim() && handleSend()}
                                 disabled={isLoading}
                             />
-                            <button
-                                className="send-btn"
-                                onClick={handleSend}
-                                disabled={isLoading || !input.trim()}
-                            >
-                                ➤
-                            </button>
                         </div>
                         <p className="example-text">
                             Example: "On weekday mornings around 7 AM, turn on the kitchen and living room lights. If the bedroom 2 temperature is below 18°C, turn on the air conditioner to warm up the space before you get up."
