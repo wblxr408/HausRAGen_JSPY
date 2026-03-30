@@ -304,17 +304,23 @@ function sendSSE(res, data) {
 //  Helper: Data Store
 // =========================================================
 
-function loadStore(filename) {
+async function loadStore(filename) {
     const filePath = path.join(dataDir, filename);
-    if (!fs.existsSync(filePath)) return [];
     try {
-        return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+        const stat = await fs.promises.stat(filePath);
+        if (!stat.isFile()) return [];
+    } catch {
+        return [];
+    }
+    try {
+        const content = await fs.promises.readFile(filePath, 'utf8');
+        return JSON.parse(content);
     } catch { return []; }
 }
 
-function saveStore(filename, data) {
+async function saveStore(filename, data) {
     const filePath = path.join(dataDir, filename);
-    fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf8');
+    await fs.promises.writeFile(filePath, JSON.stringify(data, null, 2), 'utf8');
 }
 
 /**
@@ -472,7 +478,7 @@ app.get('/api/config', (req, res) => {
 });
 
 // POST /api/provider/config — update provider API key and model at runtime
-app.post('/api/provider/config', (req, res) => {
+app.post('/api/provider/config', async (req, res) => {
     const { provider, apiKey, model } = req.body;
     if (!provider || !PROVIDERS[provider]) {
         return res.status(400).json({ success: false, error: 'Unknown provider' });
@@ -487,12 +493,14 @@ app.post('/api/provider/config', (req, res) => {
     const envKey = `${upperKey}_API_KEY`;
     const envModel = `${upperKey}_MODEL`;
 
-    // Persist to .env file
+    // Persist to .env file (async to avoid blocking event loop)
     const envPath = path.join(__dirname, '.env');
     try {
         let envContent = '';
-        if (fs.existsSync(envPath)) {
-            envContent = fs.readFileSync(envPath, 'utf8');
+        try {
+            envContent = await fs.promises.readFile(envPath, 'utf8');
+        } catch {
+            // file doesn't exist yet, start with empty content
         }
         // Normalize Windows line endings
         envContent = envContent.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
@@ -511,7 +519,6 @@ app.post('/api/provider/config', (req, res) => {
                     updatedLines.push(`${envModel}=${cleanModel}`);
                     modelUpdated = true;
                 }
-                // else: keep the existing model line (don't overwrite with empty)
             } else {
                 updatedLines.push(line);
             }
@@ -519,9 +526,7 @@ app.post('/api/provider/config', (req, res) => {
         if (!keyUpdated) updatedLines.push(`${envKey}=${cleanKey}`);
         if (!modelUpdated && cleanModel) updatedLines.push(`${envModel}=${cleanModel}`);
 
-        // Preserve original line endings style
-        const normalizedContent = updatedLines.join('\n');
-        fs.writeFileSync(envPath, normalizedContent, 'utf8');
+        await fs.promises.writeFile(envPath, updatedLines.join('\n'), 'utf8');
     } catch (e) {
         console.warn('Failed to persist to .env:', e.message);
     }
@@ -545,26 +550,26 @@ app.post('/api/provider/config', (req, res) => {
 // =========================================================
 
 // List all floor plans
-app.get('/api/floor-plans', (req, res) => {
-    const store = loadStore('floor-plans.json');
+app.get('/api/floor-plans', async (req, res) => {
+    const store = await loadStore('floor-plans.json');
     res.json({ success: true, floorPlans: store });
 });
 
 // Get a specific floor plan
-app.get('/api/floor-plans/:id', (req, res) => {
-    const store = loadStore('floor-plans.json');
+app.get('/api/floor-plans/:id', async (req, res) => {
+    const store = await loadStore('floor-plans.json');
     const plan = store.find(p => p.id === req.params.id);
     if (!plan) return res.status(404).json({ error: 'Floor plan not found' });
     res.json({ success: true, floorPlan: plan });
 });
 
 // Upload new floor plan
-app.post('/api/floor-plans', upload.single('floorPlan'), (req, res) => {
+app.post('/api/floor-plans', upload.single('floorPlan'), async (req, res) => {
     try {
         if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
 
         const filePath = req.file.path;
-        let svgContent = fs.readFileSync(filePath, 'utf8');
+        let svgContent = await fs.promises.readFile(filePath, 'utf8');
 
         // Parse SVG dimensions
         let width = SVG_CONFIG.width, height = SVG_CONFIG.height;
@@ -580,14 +585,14 @@ app.post('/api/floor-plans', upload.single('floorPlan'), (req, res) => {
             if (hMatch) height = parseFloat(hMatch[1]);
         }
 
-        const store = loadStore('floor-plans.json');
+        const store = await loadStore('floor-plans.json');
         const id = req.file.filename;
         const name = req.body.name || req.file.originalname.replace('.svg', '');
         const description = req.body.description || '';
 
         const entry = { id, name, description, filePath, url: `/uploads/floor-plans/${id}`, width, height, uploadedAt: new Date().toISOString() };
         store.push(entry);
-        saveStore('floor-plans.json', store);
+        await saveStore('floor-plans.json', store);
 
         res.json({ success: true, floorPlan: entry });
     } catch (error) {
@@ -596,46 +601,48 @@ app.post('/api/floor-plans', upload.single('floorPlan'), (req, res) => {
 });
 
 // Update floor plan metadata
-app.put('/api/floor-plans/:id', (req, res) => {
-    const store = loadStore('floor-plans.json');
+app.put('/api/floor-plans/:id', async (req, res) => {
+    const store = await loadStore('floor-plans.json');
     const idx = store.findIndex(p => p.id === req.params.id);
     if (idx === -1) return res.status(404).json({ error: 'Floor plan not found' });
 
     store[idx] = { ...store[idx], ...req.body, id: req.params.id, updatedAt: new Date().toISOString() };
-    saveStore('floor-plans.json', store);
+    await saveStore('floor-plans.json', store);
     res.json({ success: true, floorPlan: store[idx] });
 });
 
 // Delete floor plan
-app.delete('/api/floor-plans/:id', (req, res) => {
-    const store = loadStore('floor-plans.json');
+app.delete('/api/floor-plans/:id', async (req, res) => {
+    const store = await loadStore('floor-plans.json');
     const idx = store.findIndex(p => p.id === req.params.id);
     if (idx === -1) return res.status(404).json({ error: 'Floor plan not found' });
 
     const [removed] = store.splice(idx, 1);
-    saveStore('floor-plans.json', store);
+    await saveStore('floor-plans.json', store);
 
     // Delete file
-    if (fs.existsSync(removed.filePath)) fs.unlinkSync(removed.filePath);
+    try { await fs.promises.unlink(removed.filePath); } catch {}
 
     // Also remove device mappings for this floor plan
-    const devStore = loadStore('devices.json');
+    const devStore = await loadStore('devices.json');
     const filtered = devStore.filter(d => d.floorPlanId !== req.params.id);
-    saveStore('devices.json', filtered);
+    await saveStore('devices.json', filtered);
 
     res.json({ success: true, message: 'Floor plan deleted' });
 });
 
 // Get SVG content of a floor plan
-app.get('/api/floor-plans/:id/svg', (req, res) => {
-    const store = loadStore('floor-plans.json');
+app.get('/api/floor-plans/:id/svg', async (req, res) => {
+    const store = await loadStore('floor-plans.json');
     const plan = store.find(p => p.id === req.params.id);
     if (!plan) return res.status(404).json({ error: 'Floor plan not found' });
 
-    if (!fs.existsSync(plan.filePath)) return res.status(404).json({ error: 'SVG file not found' });
-
-    const content = fs.readFileSync(plan.filePath, 'utf8');
-    res.type('image/svg+xml').send(content);
+    try {
+        const content = await fs.promises.readFile(plan.filePath, 'utf8');
+        res.type('image/svg+xml').send(content);
+    } catch {
+        res.status(404).json({ error: 'SVG file not found' });
+    }
 });
 
 // =========================================================
@@ -643,14 +650,14 @@ app.get('/api/floor-plans/:id/svg', (req, res) => {
 // =========================================================
 
 // List all device mappings
-app.get('/api/devices', (req, res) => {
-    const store = loadStore('devices.json');
+app.get('/api/devices', async (req, res) => {
+    const store = await loadStore('devices.json');
     res.json({ success: true, deviceMappings: store });
 });
 
 // Get device mappings for a floor plan
-app.get('/api/devices/:floorPlanId', (req, res) => {
-    const store = loadStore('devices.json');
+app.get('/api/devices/:floorPlanId', async (req, res) => {
+    const store = await loadStore('devices.json');
     const mapping = store.find(d => d.floorPlanId === req.params.floorPlanId);
     if (!mapping) return res.json({ success: true, deviceMapping: null, devices: [] });
 
@@ -658,7 +665,7 @@ app.get('/api/devices/:floorPlanId', (req, res) => {
 });
 
 // Create/update device mapping for a floor plan
-app.post('/api/devices', (req, res) => {
+app.post('/api/devices', async (req, res) => {
     try {
         const { floorPlanId, customRooms } = req.body;
         const rawInput = req.body.devices != null ? req.body.devices : req.body.deviceMapping;
@@ -676,7 +683,7 @@ app.post('/api/devices', (req, res) => {
         const rawDevices = tuples;
 
         // Validate floor plan exists
-        const fpStore = loadStore('floor-plans.json');
+        const fpStore = await loadStore('floor-plans.json');
         if (!fpStore.find(p => p.id === floorPlanId)) {
             return res.status(400).json({ error: 'Floor plan not found. Please upload it first.' });
         }
@@ -684,7 +691,7 @@ app.post('/api/devices', (req, res) => {
         // Compute positions
         const devices = computeDevicePositions(rawDevices, floorPlanId, customRooms);
 
-        const store = loadStore('devices.json');
+        const store = await loadStore('devices.json');
         const idx = store.findIndex(d => d.floorPlanId === floorPlanId);
         const entry = { floorPlanId, devices, rawDevices, customRooms, updatedAt: new Date().toISOString() };
         if (idx >= 0) {
@@ -694,7 +701,7 @@ app.post('/api/devices', (req, res) => {
             entry.createdAt = new Date().toISOString();
             store.push(entry);
         }
-        saveStore('devices.json', store);
+        await saveStore('devices.json', store);
 
         res.json({ success: true, deviceMapping: entry, deviceCount: devices.length });
     } catch (error) {
@@ -703,13 +710,13 @@ app.post('/api/devices', (req, res) => {
 });
 
 // Delete device mapping for a floor plan
-app.delete('/api/devices/:floorPlanId', (req, res) => {
-    const store = loadStore('devices.json');
+app.delete('/api/devices/:floorPlanId', async (req, res) => {
+    const store = await loadStore('devices.json');
     const idx = store.findIndex(d => d.floorPlanId === req.params.floorPlanId);
     if (idx === -1) return res.status(404).json({ error: 'Device mapping not found' });
 
     store.splice(idx, 1);
-    saveStore('devices.json', store);
+    await saveStore('devices.json', store);
     res.json({ success: true, message: 'Device mapping deleted' });
 });
 
@@ -729,6 +736,15 @@ const ragConfig = {
     useDeviceContext: true
 };
 
+// Pre-compiled regexes for parseEnhancedTapRules (avoid recompilation per invocation)
+const RE_TAP_SPLIT       = /},\s*(?=\{)/;
+const RE_TAP_BRACKET_L   = /^\[\s*/;
+const RE_TAP_BRACKET_R   = /\s*\]\s*$/;
+const RE_ALIAS            = /alias[:\s]+["']?([^"'\n,}]+)["']?/i;
+const RE_PYTHON           = /python_script[:\s]*\{([\s\S]*)/;
+const RE_ENTITY_ID       = /entity_id[:\s]+["']?([a-zA-Z0-9_.]+)["']?/i;
+const RE_PLATFORM         = /platform[:\s]+["']?([a-zA-Z0-9_]+)["']?/i;
+
 // Parse Enhanced TAP.txt into rule objects
 // The file is NOT valid JSON — format is:
 // [
@@ -743,29 +759,29 @@ function parseEnhancedTapRules() {
         const raw = fs.readFileSync(rulesFile, 'utf8');
 
         // Split on "},↵{" boundary between entries
-        const parts = raw.split(/},\s*(?=\{)/);
+        const parts = raw.split(RE_TAP_SPLIT);
         const rules = [];
 
         for (let i = 0; i < parts.length; i++) {
             let part = parts[i].trim();
             // Strip outer brackets
-            if (part.startsWith('[')) part = part.replace(/^\[\s*/, '');
-            if (part.endsWith(']')) part = part.replace(/\s*\]\s*$/, '');
+            if (part.startsWith('[')) part = part.replace(RE_TAP_BRACKET_L, '');
+            if (part.endsWith(']')) part = part.replace(RE_TAP_BRACKET_R, '');
 
             // Extract alias from applet:{ ... alias: NAME ... }
-            const aliasMatch = part.match(/alias[:\s]+["']?([^"'\n,}]+)["']?/i);
+            const aliasMatch = RE_ALIAS.exec(part);
             const alias = aliasMatch ? aliasMatch[1].trim() : `Rule ${i + 1}`;
 
             // Extract python code block
-            const pythonMatch = part.match(/python_script[:\s]*\{([\s\S]*)/);
+            const pythonMatch = RE_PYTHON.exec(part);
             const python = pythonMatch ? pythonMatch[1].trim() : '';
 
             // Extract trigger entity_id
-            const entityMatch = part.match(/entity_id[:\s]+["']?([a-zA-Z0-9_.]+)["']?/i);
+            const entityMatch = RE_ENTITY_ID.exec(part);
             const entityId = entityMatch ? entityMatch[1].trim() : '';
 
             // Extract trigger platform
-            const platformMatch = part.match(/platform[:\s]+["']?([a-zA-Z0-9_]+)["']?/i);
+            const platformMatch = RE_PLATFORM.exec(part);
             const platform = platformMatch ? platformMatch[1].trim() : 'state';
 
             let category = 'scene';
