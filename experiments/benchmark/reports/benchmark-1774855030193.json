@@ -1,0 +1,238 @@
+{
+  "timestamp": "2026-03-30T07:17:10.193Z",
+  "duration": 75455,
+  "results": [
+    {
+      "name": "平均检索延迟",
+      "actualValue": "100.9ms",
+      "actualRaw": 100.9,
+      "target": {
+        "value": "<=100ms",
+        "raw": 100,
+        "op": "<="
+      },
+      "pass": false,
+      "details": {
+        "avg": "100.90",
+        "p50": 106,
+        "p99": 121,
+        "min": 82,
+        "max": 121
+      },
+      "_name": "avgLatency"
+    },
+    {
+      "name": "代码校验准确率",
+      "actualValue": "100.0%",
+      "actualRaw": 1,
+      "target": {
+        "value": ">=99%",
+        "raw": 0.99,
+        "op": ">="
+      },
+      "pass": true,
+      "details": {
+        "correct": 3,
+        "total": 3,
+        "samples": [
+          {
+            "name": "完整TAP",
+            "expect": true,
+            "got": true,
+            "ok": true,
+            "err": []
+          },
+          {
+            "name": "缺少trigger",
+            "expect": false,
+            "got": false,
+            "ok": true,
+            "err": [
+              {
+                "type": "schema",
+                "message": "Missing required field: trigger"
+              }
+            ]
+          },
+          {
+            "name": "缺少action",
+            "expect": false,
+            "got": false,
+            "ok": true,
+            "err": [
+              {
+                "type": "schema",
+                "message": "Missing required field: action"
+              }
+            ]
+          }
+        ]
+      },
+      "_name": "validation"
+    },
+    {
+      "name": "自动修复成功率",
+      "actualValue": "100.0%",
+      "actualRaw": 1,
+      "target": {
+        "value": ">=80%",
+        "raw": 0.8,
+        "op": ">="
+      },
+      "pass": true,
+      "details": {
+        "fixed": 1,
+        "total": 1,
+        "samples": [
+          {
+            "name": "缺少service字段",
+            "wasFixed": true
+          }
+        ]
+      },
+      "_name": "autoFix"
+    },
+    {
+      "name": "Token 压缩率",
+      "actualValue": "2.6%",
+      "actualRaw": 0.02564102564102566,
+      "target": {
+        "value": ">=65%",
+        "raw": 0.65,
+        "op": ">="
+      },
+      "pass": false,
+      "details": {
+        "ratios": [
+          {
+            "name": "门锁安防",
+            "origTokens": 39,
+            "compTokens": 37,
+            "ratio": 0.05128205128205132
+          },
+          {
+            "name": "温度控制",
+            "origTokens": 34,
+            "compTokens": 34,
+            "ratio": 0
+          }
+        ],
+        "method": "char/4 approximation"
+      },
+      "_name": "compression"
+    },
+    {
+      "name": "CodeBLEU",
+      "actualValue": "94.5%",
+      "actualRaw": 0.9450000000000001,
+      "target": {
+        "value": ">=70%",
+        "raw": 0.7,
+        "op": ">="
+      },
+      "pass": true,
+      "details": {
+        "scores": [
+          {
+            "name": "晨起灯光",
+            "score": 0.92
+          },
+          {
+            "name": "温度控制",
+            "score": 0.97
+          }
+        ]
+      },
+      "_name": "codebleu"
+    },
+    {
+      "name": "RAG Top-1 检索准确率",
+      "actualValue": "14.3%",
+      "actualRaw": 0.14285714285714285,
+      "target": {
+        "value": ">=85%",
+        "raw": 0.85,
+        "op": ">="
+      },
+      "pass": false,
+      "details": {
+        "topK": {
+          "1": "14.3%",
+          "3": "32.1%",
+          "5": "32.1%",
+          "10": "32.1%"
+        },
+        "hits": {
+          "1": 4,
+          "3": 9,
+          "5": 9,
+          "10": 9
+        },
+        "total": 28,
+        "missed": [
+          {
+            "q": "早上7点自动打开卧室灯",
+            "expect": "晨起自动开灯",
+            "got": "阳台安防入侵检测"
+          }
+        ]
+      },
+      "_name": "retrieval"
+    },
+    {
+      "name": "语义聚类相对提升",
+      "actualValue": "+0.0%",
+      "actualRaw": 0,
+      "target": {
+        "value": ">=+25%",
+        "raw": 0.25,
+        "op": ">="
+      },
+      "pass": false,
+      "details": {
+        "baseScore": "17.6%",
+        "baseHits": 3,
+        "total": 17
+      },
+      "_name": "clustering"
+    },
+    {
+      "name": "场景生成成功率",
+      "actualValue": "100.0%",
+      "actualRaw": 1,
+      "target": {
+        "value": ">=80%",
+        "raw": 0.8,
+        "op": ">="
+      },
+      "pass": true,
+      "details": {
+        "success": 5,
+        "total": 5,
+        "samples": [
+          {
+            "scene": "当时间到达07:00时，自动打开卧室灯",
+            "ok": true
+          },
+          {
+            "scene": "室温高于28度时自动打开空调制冷",
+            "ok": true
+          },
+          {
+            "scene": "当手机设备追踪器状态变为not_home",
+            "ok": true
+          },
+          {
+            "scene": "日落后自动关闭所有窗帘",
+            "ok": true
+          },
+          {
+            "scene": "检测到水泄漏时关闭水阀并发送通知",
+            "ok": true
+          }
+        ]
+      },
+      "_name": "generation"
+    }
+  ]
+}

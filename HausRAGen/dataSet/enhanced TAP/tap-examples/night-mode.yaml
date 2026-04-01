@@ -1,0 +1,32 @@
+alias: Night Mode
+description: 晚上11点自动关闭所有灯光、锁门并调低空调温度
+trigger:
+  - platform: time
+    at: "23:00:00"
+condition: []
+action:
+  - service: python_script.execute_automation
+    data:
+      script: |
+        def turnOffAllLights():
+            hass.services.call("light", "turn_off", {
+                "entity_id": "all"
+            })
+
+        def lockDoors():
+            hass.services.call("lock", "lock", {
+                "entity_id": "lock.front_door"
+            })
+
+        def setNightTemperature():
+            hass.services.call("climate", "set_temperature", {
+                "entity_id": "climate.bedroom_ac",
+                "temperature": 26
+            })
+
+        logger.info("Starting night mode")
+        turnOffAllLights()
+        lockDoors()
+        setNightTemperature()
+        logger.info("Night mode activated")
+mode: single

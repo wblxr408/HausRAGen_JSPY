@@ -1,0 +1,33 @@
+alias: Motion Activated Lighting
+description: 检测到人体运动时自动打开走廊灯，5分钟无运动后关闭
+trigger:
+  - platform: state
+    entity_id: binary_sensor.hallway_motion
+    to: "on"
+condition: []
+action:
+  - service: python_script.execute_automation
+    data:
+      script: |
+        import time
+
+        def turnOnHallwayLight():
+            hass.services.call("light", "turn_on", {
+                "entity_id": "light.hallway",
+                "brightness": 255
+            })
+
+        def scheduleAutoOff():
+            # 5分钟后关闭
+            time.sleep(300)
+            motion_state = hass.states.get("binary_sensor.hallway_motion").state
+            if motion_state == "off":
+                hass.services.call("light", "turn_off", {
+                    "entity_id": "light.hallway"
+                })
+                logger.info("Hallway light turned off after no motion")
+
+        logger.info("Motion detected, turning on hallway light")
+        turnOnHallwayLight()
+        scheduleAutoOff()
+mode: restart

@@ -1,0 +1,3 @@
+# Compression Experiment Dependencies
+tiktoken>=0.7.0
+pyminifier>=2.1

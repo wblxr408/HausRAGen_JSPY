@@ -1,0 +1,27 @@
+alias: Morning Routine
+description: 早晨7点自动打开卧室灯、调节空调温度到舒适状态
+trigger:
+  - platform: time
+    at: "07:00:00"
+condition: []
+action:
+  - service: python_script.execute_automation
+    data:
+      script: |
+        def turnOnBedroomLight():
+            hass.services.call("light", "turn_on", {
+                "entity_id": "light.bedroom_main",
+                "brightness": 180
+            })
+
+        def setBedroomTemperature():
+            hass.services.call("climate", "set_temperature", {
+                "entity_id": "climate.bedroom_ac",
+                "temperature": 24
+            })
+
+        logger.info("Starting morning routine")
+        turnOnBedroomLight()
+        setBedroomTemperature()
+        logger.info("Morning routine completed")
+mode: single

@@ -1,0 +1,45 @@
+alias: Weekday Morning Wake-up
+description: Turns on kitchen and living room lights at 7 AM on weekdays and pre-heats bedroom2 if too cold.
+trigger:
+  - platform: time
+    at: "07:00:00"
+condition:
+  - condition: time
+    weekday:
+      - mon
+      - tue
+      - wed
+      - thu
+      - fri
+action:
+  - service: python_script.execute_automation
+    data:
+      script: |
+        def main():
+            logger.info("Starting Weekday Morning Wake-up automation")
+            
+            # Action 1: Turn on kitchen and living room lights
+            hass.services.call("light", "turn_on", {"entity_id": "light.kitchen_main"})
+            hass.services.call("light", "turn_on", {"entity_id": "light.living_room_main"})
+            
+            # Action 2: Check bedroom2 temperature and turn on AC if needed
+            # Note: The available device for bedroom2 climate control is a plug (switch.bedroom2_ac).
+            # We assume this plug controls a heating device. We first get the temperature state.
+            temp_state = hass.states.get("sensor.bedroom_temp")
+            # IMPORTANT: The user specified "bedroom 2", but the only temperature sensor listed is "sensor.bedroom_temp" (for the primary bedroom).
+            # There is no explicit sensor for bedroom2. Using the available sensor as per the device list.
+            # If this is incorrect, the entity_id should be updated to the correct bedroom2 sensor.
+            if temp_state is not None and temp_state.state not in ('unknown', 'unavailable'):
+                try:
+                    current_temp = float(temp_state.state)
+                    if current_temp < 18:
+                        logger.info(f"Bedroom temperature is {current_temp}°C, turning on AC plug for heating.")
+                        hass.services.call("switch", "turn_on", {"entity_id": "switch.bedroom2_ac"})
+                    else:
+                        logger.info(f"Bedroom temperature is {current_temp}°C, no heating needed.")
+                except ValueError:
+                    logger.error(f"Could not parse temperature value: {temp_state.state}")
+            else:
+                logger.warning("Bedroom temperature sensor state is unavailable.")
+        main()
+mode: single

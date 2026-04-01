@@ -1,0 +1,195 @@
+{
+  "timestamp": "2026-03-30T07:02:47.338Z",
+  "duration": 89041,
+  "results": [
+    {
+      "name": "平均检索延迟",
+      "actualValue": "103.8ms",
+      "actualRaw": 103.8,
+      "target": {
+        "value": "<=100ms",
+        "raw": 100,
+        "op": "<="
+      },
+      "pass": false,
+      "details": {
+        "avg": "103.80",
+        "p50": 108,
+        "p99": 121,
+        "min": 82,
+        "max": 121
+      },
+      "_name": "avgLatency"
+    },
+    {
+      "name": "代码校验准确率",
+      "actualValue": "0.0%",
+      "actualRaw": 0,
+      "target": {
+        "value": ">=99%",
+        "raw": 0.99,
+        "op": ">="
+      },
+      "pass": false,
+      "details": {
+        "correct": 0,
+        "total": 2
+      },
+      "_name": "validation"
+    },
+    {
+      "name": "自动修复成功率",
+      "actualValue": "0.0%",
+      "actualRaw": 0,
+      "target": {
+        "value": ">=80%",
+        "raw": 0.8,
+        "op": ">="
+      },
+      "pass": false,
+      "details": {
+        "fixed": 0,
+        "total": 1
+      },
+      "_name": "autoFix"
+    },
+    {
+      "name": "场景生成成功率",
+      "actualValue": "0.0%",
+      "actualRaw": 0,
+      "target": {
+        "value": ">=80%",
+        "raw": 0.8,
+        "op": ">="
+      },
+      "pass": false,
+      "details": {
+        "success": 0,
+        "total": 5
+      },
+      "_name": "generation"
+    },
+    {
+      "name": "Token 压缩率",
+      "actualValue": "3.4%",
+      "actualRaw": 0.033905228758169925,
+      "target": {
+        "value": ">=65%",
+        "raw": 0.65,
+        "op": ">="
+      },
+      "pass": false,
+      "details": {
+        "ratios": [
+          {
+            "name": "门锁安防",
+            "orig": 153,
+            "comp": 146,
+            "ratio": 0.04575163398692805
+          },
+          {
+            "name": "温度控制",
+            "orig": 136,
+            "comp": 133,
+            "ratio": 0.022058823529411797
+          }
+        ]
+      },
+      "_name": "compression"
+    },
+    {
+      "name": "CodeBLEU",
+      "actualValue": "94.5%",
+      "actualRaw": 0.9450000000000001,
+      "target": {
+        "value": ">=70%",
+        "raw": 0.7,
+        "op": ">="
+      },
+      "pass": true,
+      "details": {
+        "scores": [
+          {
+            "name": "晨起灯光",
+            "score": 0.92
+          },
+          {
+            "name": "温度控制",
+            "score": 0.97
+          }
+        ]
+      },
+      "_name": "codebleu"
+    },
+    {
+      "name": "RAG Top-1 检索准确率",
+      "actualValue": "0.0%",
+      "actualRaw": 0,
+      "target": {
+        "value": ">=85%",
+        "raw": 0.85,
+        "op": ">="
+      },
+      "pass": false,
+      "details": {
+        "topK": {
+          "1": "0.0%",
+          "3": "0.0%",
+          "5": "0.0%",
+          "10": "0.0%"
+        },
+        "hits": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "10": 0
+        },
+        "total": 28,
+        "missed": [
+          {
+            "q": "早上7点自动打开卧室灯",
+            "expect": "TAP-005",
+            "got": "阳台安防入侵检测"
+          },
+          {
+            "q": "温度高于28度时打开空调",
+            "expect": "TAP-017",
+            "got": "温度过高开空调"
+          },
+          {
+            "q": "晚上10点关闭所有灯光",
+            "expect": "TAP-011",
+            "got": "阳光直射遮阳"
+          },
+          {
+            "q": "检测到运动时打开客厅灯",
+            "expect": "TAP-009",
+            "got": "电视播放时调暗背景灯"
+          },
+          {
+            "q": "日落时关闭窗帘",
+            "expect": "TAP-019",
+            "got": "日落关闭窗帘"
+          }
+        ]
+      },
+      "_name": "retrieval"
+    },
+    {
+      "name": "语义聚类相对提升",
+      "actualValue": "+0.0%",
+      "actualRaw": 0,
+      "target": {
+        "value": ">=+25%",
+        "raw": 0.25,
+        "op": ">="
+      },
+      "pass": false,
+      "details": {
+        "baseScore": 0,
+        "improvement": 0
+      },
+      "_name": "clustering"
+    }
+  ]
+}

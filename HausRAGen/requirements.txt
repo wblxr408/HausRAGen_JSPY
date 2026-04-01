@@ -1,17 +1,19 @@
-# HausRAGen Python ML Dependencies
-# Environment: conda used_pytorch (Python in that env)
+# HausRAGen Python ML dependencies
 #
-# Install with:
-#   conda activate used_pytorch
-#   pip install -r requirements.txt
+# Recommended installation:
+#   1. Create/activate your Python environment
+#   2. If you need a specific CUDA build, install torch first
+#   3. Run: pip install -r requirements.txt
 
-# Core ML framework (already in used_pytorch env)
-# torch>=2.0.0
-
-# Sentence embeddings (all-MiniLM-L6-v2 for code retrieval)
+# Core ML
+torch>=2.0.0
+transformers>=4.40.0
 sentence-transformers>=3.0.0
+scikit-learn>=1.3.0
+numpy>=1.24.0
+networkx>=3.0
 
-# Flask HTTP API
+# Flask API
 flask>=3.0.0
 flask-cors>=4.0.0
 

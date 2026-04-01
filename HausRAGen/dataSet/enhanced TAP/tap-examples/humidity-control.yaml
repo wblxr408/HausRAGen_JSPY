@@ -1,0 +1,45 @@
+alias: Humidity Control
+description: 当湿度过高时自动打开除湿机，湿度正常后关闭
+trigger:
+  - platform: numeric_state
+    entity_id: sensor.living_room_humidity
+    above: 70
+  - platform: numeric_state
+    entity_id: sensor.living_room_humidity
+    below: 55
+condition: []
+action:
+  - service: python_script.execute_automation
+    data:
+      script: |
+        def getHumidity():
+            humidity_state = hass.states.get("sensor.living_room_humidity")
+            return float(humidity_state.state)
+
+        def turnOnDehumidifier():
+            hass.services.call("switch", "turn_on", {
+                "entity_id": "switch.dehumidifier"
+            })
+
+        def turnOffDehumidifier():
+            hass.services.call("switch", "turn_off", {
+                "entity_id": "switch.dehumidifier"
+            })
+
+        def adjustFan():
+            hass.services.call("fan", "turn_on", {
+                "entity_id": "fan.ceiling_fan",
+                "percentage": 50
+            })
+
+        current_humidity = getHumidity()
+        logger.info(f"Humidity trigger: {current_humidity}%")
+
+        if current_humidity > 70:
+            logger.info("Humidity too high, turning on dehumidifier")
+            turnOnDehumidifier()
+            adjustFan()
+        elif current_humidity < 55:
+            logger.info("Humidity normal, turning off dehumidifier")
+            turnOffDehumidifier()
+mode: single

@@ -13,7 +13,7 @@ COPY . .
 RUN mkdir -p uploads/floor-plans
 
 # Railway/Render 使用 PORT 环境变量
-ENV PORT=${PORT:-3000}
+ENV PORT=${PORT:-3003}
 ENV NODE_ENV=production
 
 EXPOSE $PORT

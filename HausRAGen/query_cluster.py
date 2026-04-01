@@ -1,4 +1,5 @@
 import json
+import os
 import torch
 import re
 from transformers import BertTokenizer, BertModel
@@ -7,6 +8,8 @@ from torch.utils.data import DataLoader, Dataset
 import torch.nn as nn
 import torch.optim as optim
 from collections import Counter
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 class BertClassifier(nn.Module):
     def __init__(self, n_classes):
@@ -59,7 +62,7 @@ def predict_scene(description, model, tokenizer, label_encoder, device):
 
 def load_model(model_path, n_classes, device):
     model = BertClassifier(n_classes)
-    model.load_state_dict(torch.load(model_path))
+    model.load_state_dict(torch.load(model_path, map_location=device))
     model.to(device)
     model.eval()
     return model

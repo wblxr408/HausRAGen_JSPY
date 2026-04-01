@@ -1,0 +1,102 @@
+==========================================================================================
+  EXPERIMENT 5 - Token Compression Effect
+  Pass1: Syntactic Pruning  |  Pass2: Declarative Refactoring  |  Pass3: Structural Compression
+  Baseline: Terser (JS only)  |  Tokeniser: tiktoken o200k_base
+==========================================================================================
+
+Sample   Lang    OrigTok    P1Tok    P2Tok    P3Tok  TerserTok  P3/Orig%
+---------------------------------------------------------------------------
+JS-1     javascript      106       85       85       77         65     72.6%
+JS-2     javascript      115       94       94       85         74     73.9%
+JS-3     javascript      159      131      131      120        106     75.5%
+JS-4     javascript      126      103      103       99         71     78.6%
+PY-1     python          122       91       91       91         -     74.6%
+PY-2     python          178      131      131      131         -     73.6%
+PY-3     python          171      132      132      122         -     71.4%
+PY-4     python          207      157      157      157         -     75.8%
+---------------------------------------------------------------------------
+TOTAL               1184      924      924      882        316     74.5%
+
+==========================================================================================
+  PASS-BY-PASS BREAKDOWN  (avg token ratio across all samples)
+==========================================================================================
+  Pass1-Syntactic Pruning :   78.4%  (removes comments + excess whitespace)
+  Pass2-Declarative Refactor:   78.4%  (loops -> map/filter/reduce, +hint comment)
+  Pass3-Structural Compression:   74.5%  (keyword shortening + structural)
+  Cumulative savings     :   25.5%  token reduction after all 3 passes
+  Note: Pass2 effect depends on code style; map/filter loops show minimal change.
+
+  JavaScript avg ratio :  75.1%
+  Python avg ratio     :  73.8%
+
+==========================================================================================
+  COMPRESSED CODE PREVIEW (Pass3 output)
+==========================================================================================
+
+-- JS-1 (javascript)  [ratio: 72.6%]
+  deviceState ={}lastStates ={}fn pollSensors(){for (deviceId in registeredDevices){state = getDeviceState(deviceId)
+  if (state !== lastStates[deviceId]){lastStates[deviceId] = state
+  emitEvent('device_state_changed',{deviceId: deviceId, state: state})}}}setInterval(pollSensors, 5000);
+
+-- JS-2 (javascript)  [ratio: 73.9%]
+  fn evaluateCondition(condition, context){if (condition.type === 'device_state'){current = context.devices[condition.deviceId]
+  return current[condition.property] === condition.value}if (condition.type === 'time_range'){now = new Date()
+  return now >= condition.start && now <= condition.end}if (condition.type === 'and'){return condition.operands.every(op→evaluateCondition(op, context))}return false}
+
+-- JS-3 (javascript)  [ratio: 75.5%]
+  actionLog = []
+  async fn executeActions(actions, context){executed = []
+  try{for (action of actions){if (action.type === 'device_command'){result = await sendDeviceCommand(action.deviceId, action.command)
+  executed.push({action: action, result: result})
+  actionLog.push({action: action, timestamp: Date.now()})}if (action.type === 'notification'){await sendNotification(action.title, action.body)
+  executed.push({action: action})}}}catch (error){console.error('Action sequence failed:', error)
+  ...
+
+-- JS-4 (javascript)  [ratio: 78.6%]
+  async fn retrieveAndAugment(userQuery, currentContext){queryEmbedding = await computeEmbedding(userQuery)
+  candidates = await ragStore.similaritySearch(queryEmbedding, topK=10)
+  relevantRules = candidates
+  .filter(c→c.similarity > 0.75)
+  .map(c→c.rule)
+  compressedRules = relevantRules.map(rule→compressTAPRule(rule))
+  ...
+
+-- PY-1 (python)  [ratio: 74.6%]
+  from sentence_transformers import SentenceTransformer
+  import numpy as np
+  model = SentenceTransformer('all-MiniLM-L6-v2')
+  def retrieve_rules(query_text, top_k=5):
+  query_embedding = model.encode(query_text)
+  scores = np.dot(rule_embeddings, query_embedding)
+  ...
+
+-- PY-2 (python)  [ratio: 73.6%]
+  import re
+  def compress_tap_rule(rule_text):
+  compressed = re.sub(r'\s+', ' ', rule_text)
+  compressed = re.sub(r'//.*', '', compressed)
+  compressed = re.sub(r'\bfunction\b', 'fn', compressed)
+  compressed = re.sub(r'\bconst\b', '', compressed)
+  ...
+
+-- PY-3 (python)  [ratio: 71.4%]
+  import json
+  class TAPExecutor:
+  def __init__( device_registry, llm_client):
+  devices = device_registry
+  llm = llm_client
+  execution_log = []
+  ...
+
+-- PY-4 (python)  [ratio: 75.8%]
+  import xml.etree.ElementTree as ET
+  def extract_devices_from_svg(svg_path):
+  tree = ET.parse(svg_path)
+  root = tree.getroot()
+  ns = {'svg': 'http://www.w3.org/2000/svg'}
+  devices = []
+  ...
+
+==========================================================================================
+  DONE
+==========================================================================================

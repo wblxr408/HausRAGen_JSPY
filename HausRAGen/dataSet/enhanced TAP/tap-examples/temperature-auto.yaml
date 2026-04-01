@@ -1,0 +1,40 @@
+alias: Auto Temperature Control
+description: 当室内温度超过28度时自动打开空调降温，低于20度时关闭
+trigger:
+  - platform: numeric_state
+    entity_id: sensor.living_room_temperature
+    above: 28
+  - platform: numeric_state
+    entity_id: sensor.living_room_temperature
+    below: 20
+condition: []
+action:
+  - service: python_script.execute_automation
+    data:
+      script: |
+        def getTemperature():
+            temp_state = hass.states.get("sensor.living_room_temperature")
+            return float(temp_state.state)
+
+        def turnOnAC():
+            hass.services.call("climate", "set_temperature", {
+                "entity_id": "climate.living_room_ac",
+                "temperature": 24,
+                "hvac_mode": "cool"
+            })
+
+        def turnOffAC():
+            hass.services.call("climate", "turn_off", {
+                "entity_id": "climate.living_room_ac"
+            })
+
+        current_temp = getTemperature()
+        logger.info(f"Temperature trigger: {current_temp}°C")
+
+        if current_temp > 28:
+            logger.info("Too hot, turning on AC")
+            turnOnAC()
+        elif current_temp < 20:
+            logger.info("Cool enough, turning off AC")
+            turnOffAC()
+mode: single

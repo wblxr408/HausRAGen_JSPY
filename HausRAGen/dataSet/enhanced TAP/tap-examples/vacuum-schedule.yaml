@@ -1,0 +1,38 @@
+alias: Vacuum Schedule
+description: 每周一三五上午10点自动启动扫地机器人清扫
+trigger:
+  - platform: time
+    at: "10:00:00"
+condition:
+  - condition: time
+    weekday:
+      - mon
+      - wed
+      - fri
+action:
+  - service: python_script.execute_automation
+    data:
+      script: |
+        def checkIfHomeEmpty():
+            occupancy = hass.states.get("binary_sensor.occupancy")
+            return occupancy.state == "off"
+
+        def startVacuum():
+            hass.services.call("vacuum", "start", {
+                "entity_id": "vacuum.robot_vacuum"
+            })
+
+        def sendNotification():
+            hass.services.call("notify", "mobile_app", {
+                "title": "清扫开始",
+                "message": "扫地机器人已开始清扫"
+            })
+
+        # 检查家里是否无人
+        if checkIfHomeEmpty():
+            logger.info("Starting scheduled vacuum cleaning")
+            startVacuum()
+            sendNotification()
+        else:
+            logger.info("Home is occupied, skipping vacuum schedule")
+mode: single

@@ -1,0 +1,40 @@
+alias: Energy Saving Mode
+description: 当检测到30分钟无人时，自动关闭所有非必要设备节省能源
+trigger:
+  - platform: state
+    entity_id: binary_sensor.occupancy
+    to: "off"
+    for:
+      minutes: 30
+condition: []
+action:
+  - service: python_script.execute_automation
+    data:
+      script: |
+        def turnOffNonEssentialDevices():
+            # 关闭灯光
+            hass.services.call("light", "turn_off", {
+                "entity_id": "all"
+            })
+
+            # 关闭风扇
+            hass.services.call("fan", "turn_off", {
+                "entity_id": "all"
+            })
+
+            # 调高空调温度
+            hass.services.call("climate", "set_temperature", {
+                "entity_id": "all",
+                "temperature": 28
+            })
+
+            # 关闭智能插座
+            hass.services.call("switch", "turn_off", {
+                "entity_id": "switch.plug_tv"
+            })
+
+        logger.info("No occupancy detected for 30 minutes")
+        logger.info("Activating energy saving mode")
+        turnOffNonEssentialDevices()
+        logger.info("Energy saving mode activated")
+mode: single

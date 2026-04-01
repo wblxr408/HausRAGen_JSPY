@@ -1,0 +1,41 @@
+alias: Door Security Alert
+description: 晚上10点后如果门窗被打开，发送通知并打开所有灯光
+trigger:
+  - platform: state
+    entity_id: binary_sensor.front_door
+    to: "on"
+  - platform: state
+    entity_id: binary_sensor.window_sensor
+    to: "on"
+condition:
+  - condition: time
+    after: "22:00:00"
+    before: "06:00:00"
+action:
+  - service: python_script.execute_automation
+    data:
+      script: |
+        def getSensorName(entity_id):
+            state = hass.states.get(entity_id)
+            return state.attributes.get("friendly_name", entity_id)
+
+        def turnOnAllLights():
+            hass.services.call("light", "turn_on", {
+                "entity_id": "all",
+                "brightness": 255
+            })
+
+        def sendNotification(sensor_name):
+            hass.services.call("notify", "mobile_app", {
+                "title": "安全警报",
+                "message": f"警告: {sensor_name} 在夜间被打开!"
+            })
+
+        # 获取触发的传感器
+        trigger_entity = data.get("trigger_entity_id", "unknown")
+        sensor_name = getSensorName(trigger_entity)
+
+        logger.warning(f"Security alert: {sensor_name} opened at night")
+        turnOnAllLights()
+        sendNotification(sensor_name)
+mode: single

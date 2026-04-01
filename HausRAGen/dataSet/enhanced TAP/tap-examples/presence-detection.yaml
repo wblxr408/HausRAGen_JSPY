@@ -1,0 +1,51 @@
+alias: Welcome Home
+description: 检测到家人回家时，自动打开玄关灯、客厅灯并调节温度
+trigger:
+  - platform: state
+    entity_id: binary_sensor.presence_home
+    from: "off"
+    to: "on"
+condition: []
+action:
+  - service: python_script.execute_automation
+    data:
+      script: |
+        import datetime
+
+        def getTimeOfDay():
+            current_hour = datetime.datetime.now().hour
+            if 6 <= current_hour < 12:
+                return "morning"
+            elif 12 <= current_hour < 18:
+                return "afternoon"
+            else:
+                return "evening"
+
+        def turnOnEntryLights():
+            hass.services.call("light", "turn_on", {
+                "entity_id": "light.entrance",
+                "brightness": 255
+            })
+
+        def turnOnLivingRoomLight():
+            time_of_day = getTimeOfDay()
+            brightness = 150 if time_of_day == "evening" else 200
+
+            hass.services.call("light", "turn_on", {
+                "entity_id": "light.living_room",
+                "brightness": brightness
+            })
+
+        def setComfortableTemperature():
+            hass.services.call("climate", "set_temperature", {
+                "entity_id": "climate.living_room_ac",
+                "temperature": 24,
+                "hvac_mode": "auto"
+            })
+
+        logger.info("Welcome home automation triggered")
+        turnOnEntryLights()
+        turnOnLivingRoomLight()
+        setComfortableTemperature()
+        logger.info("Welcome home automation completed")
+mode: single
