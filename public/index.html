@@ -2010,6 +2010,41 @@ body {
     background: rgba(220,38,38,0.06) !important;
 }
 
+/* Button loading state */
+.action-btn:disabled,
+.action-btn.btn-loading {
+    opacity: 0.6 !important;
+    cursor: not-allowed !important;
+    transform: none !important;
+}
+
+/* Scroll to latest message hint */
+.scroll-to-latest-hint {
+    position: fixed;
+    bottom: 100px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(0,0,0,0.85);
+    color: #fff;
+    padding: 8px 16px;
+    border-radius: 20px;
+    font-size: 13px;
+    cursor: pointer;
+    z-index: 100;
+    animation: fadeInUp 0.3s ease;
+}
+
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateX(-50%) translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+    }
+}
+
 /* -------------------------
    Fix: Prevent assistant bubble from full-width
 ------------------------- */
@@ -2713,7 +2748,7 @@ select {
     /** Remember last provider the user applied (API) or selected in the header; restored on reload if still configured. */
     const HAUSRAGEN_LAST_AI_PROVIDER_KEY = 'hausragenLastAiProvider';
 
-    const MessageItem = React.memo(function MessageItem({ message, onConfirm }) {
+    const MessageItem = React.memo(function MessageItem({ message, onConfirm, confirmingId }) {
         if (message.role === 'user') {
             return (
                 <div className="user-message">
@@ -2845,19 +2880,22 @@ select {
                         <div className="confirmation-text">Does this look right?</div>
                         <div className="action-buttons">
                             <button
-                                className="action-btn btn-success"
+                                className={`action-btn btn-success ${confirmingId ? 'btn-loading' : ''}`}
+                                disabled={!!confirmingId}
                                 onClick={() => onConfirm(message, 'approve')}
                             >
-                                Looks Good!
+                                {confirmingId ? 'Processing...' : 'Looks Good!'}
                             </button>
                             <button
                                 className="action-btn btn-warning"
+                                disabled={!!confirmingId}
                                 onClick={() => onConfirm(message, 'modify')}
                             >
                                 Make a Change
                             </button>
                             <button
                                 className="action-btn btn-cancel"
+                                disabled={!!confirmingId}
                                 onClick={() => onConfirm(message, 'cancel')}
                             >
                                 Cancel
@@ -3000,6 +3038,7 @@ select {
         const [activeWorkspace, setActiveWorkspace] = useState('chat'); // 'chat' | 'enhanced'
         const [uiNotice, setUiNotice] = useState(null);
         const [showAllMessages, setShowAllMessages] = useState(false);
+        const [confirmingMessageId, setConfirmingMessageId] = useState(null);
         const [renderWindowSize, setRenderWindowSize] = useState(INITIAL_RENDER_MESSAGES);
         const [deferSecondaryPanels, setDeferSecondaryPanels] = useState(false);
         const [floorPlanName, setFloorPlanName] = useState('');
@@ -3732,6 +3771,19 @@ select {
                                 timestamp: new Date().toISOString()
                             });
 
+                            // Auto-scroll to the latest message after AI response is complete
+                            setTimeout(() => {
+                                const container = document.getElementById('messageContainer');
+                                if (container) {
+                                    // Automatically expand to show all messages to ensure the button is visible
+                                    if (!showAllMessages) {
+                                        setShowAllMessages(true);
+                                    }
+                                    // Scroll to the bottom of the message container
+                                    container.scrollTop = container.scrollHeight;
+                                }
+                            }, 100);
+
                             if (parsed.data?.stats) {
                                 setStats((prev) => ({
                                     tokens: prev.tokens + (parsed.data.stats.tokens || 0),
@@ -3816,6 +3868,13 @@ select {
                 return;
             }
 
+            // Prevent duplicate clicks by showing loading state
+            const msgId = targetMessage.id || 'unknown';
+            if (confirmingMessageId === msgId) {
+                return;
+            }
+            setConfirmingMessageId(msgId);
+
             try {
                 const response = await fetch(`${API_BASE_URL}/api/confirm-action`, {
                     method: 'POST',
@@ -3848,6 +3907,8 @@ select {
             } catch (error) {
                 console.error('Error confirming action:', error);
                 showNotice('error', `Failed to confirm action: ${error.message}`);
+            } finally {
+                setConfirmingMessageId(null);
             }
         };
 
@@ -4364,7 +4425,7 @@ select {
                                 Welcome to HausRAGen! I'm your RAG-based assistant for generating enhanced TAPs. Describe your smart home automation needs, and I'll search similar patterns and generate optimized code for you.
                             </div>
                         ) : (
-                            <div className="message-container">
+                            <div className="message-container" id="messageContainer">
                                 {messages.length > renderWindowSize && (
                                     <div className="chat-performance-hint">
                                         <span>
@@ -4380,6 +4441,7 @@ select {
                                         key={message.id || index}
                                         message={message}
                                         onConfirm={handleConfirm}
+                                        confirmingId={confirmingMessageId === message.id ? confirmingMessageId : null}
                                     />
                                 ))}
                             </div>

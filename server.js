@@ -1348,81 +1348,117 @@ async function ragGenerate(userInput, deviceMapping, pKey, prov) {
     const enhancedRulesFile = path.join(__dirname, 'HausRAGen', 'dataSet', 'enhanced TAP', 'Enhanced TAP.txt');
 
     // Step 1: Scene classification (optional — graceful fallback if model not trained)
-    let scenes = [];
-    try {
-        steps.push({ icon: '🎯', text: 'Classifying intent via BERT...' });
-        const classResult = await callHausRAGen('/classify', { description: userInput });
-        scenes = classResult.scenes || [];
-        if (scenes.length > 0) {
-            steps.push({ icon: '✓', text: `Scene labels: ${scenes.join(', ')}` });
-        }
-    } catch (e) {
-        steps.push({ icon: '⚠', text: 'Scene classifier unavailable (model not trained), skipping...' });
-    }
-
     // Step 2: Code retrieval (RAG)
-    steps.push({ icon: '🔍', text: 'Retrieving relevant rules via sentence embeddings...' });
+    // Run classification and retrieval in parallel for better performance
+    let scenes = [];
     let retrievedRules = [];
-    if (fs.existsSync(enhancedRulesFile)) {
-        try {
-            const searchResult = await callHausRAGen('/code-search', {
-                query: userInput,
-                search_files: [enhancedRulesFile],
-                k: 5
-            });
-            // searchResult.results is an array of { alias, applet, python, score }
-            if (searchResult.found && Array.isArray(searchResult.found) && searchResult.found.length > 0) {
-                retrievedRules = searchResult.found.map(r => {
-                    // Build a readable docstring from alias + trigger/action
-                    const alias = r.alias || 'Unnamed Rule';
-                    const trigger = r.applet || '';
-                    const code = r.python || '';
-                    return `## ${alias}\nTrigger: ${trigger}\nCode: ${code}`;
-                });
-                steps.push({ icon: '✓', text: `Retrieved ${retrievedRules.length} relevant rules (top score: ${searchResult.found[0].score?.toFixed(3)})` });
-            } else if (searchResult.found && !Array.isArray(searchResult.found)) {
-                // searchResult was an array assigned to .found (legacy/incorrect response shape)
-                const results = searchResult.results || [];
-                retrievedRules = results.map(r => {
-                    const alias = r.alias || 'Unnamed Rule';
-                    const trigger = r.applet || '';
-                    const code = r.python || '';
-                    return `## ${alias}\nTrigger: ${trigger}\nCode: ${code}`;
-                });
-                if (retrievedRules.length) {
-                    steps.push({ icon: '✓', text: `Retrieved ${retrievedRules.length} relevant rules (top score: ${results[0].score?.toFixed(3)})` });
-                } else {
-                    steps.push({ icon: '⚠', text: 'No matching rules found in corpus' });
+
+    steps.push({ icon: '🚀', text: 'Starting parallel RAG pipeline...' });
+
+    const parallelResults = await Promise.allSettled([
+        // Parallel call 1: Scene classification
+        (async () => {
+            try {
+                steps.push({ icon: '🎯', text: 'Classifying intent via BERT...' });
+                const classResult = await callHausRAGen('/classify', { description: userInput });
+                const s = classResult.scenes || [];
+                if (s.length > 0) {
+                    steps.push({ icon: '✓', text: `Scene labels: ${s.join(', ')}` });
+                }
+                return s;
+            } catch (e) {
+                steps.push({ icon: '⚠', text: 'Scene classifier unavailable (model not trained), skipping...' });
+                return [];
+            }
+        })(),
+
+        // Parallel call 2: Code retrieval (RAG)
+        (async () => {
+            steps.push({ icon: '🔍', text: 'Retrieving relevant rules via sentence embeddings...' });
+            if (fs.existsSync(enhancedRulesFile)) {
+                try {
+                    const searchResult = await callHausRAGen('/code-search', {
+                        query: userInput,
+                        search_files: [enhancedRulesFile],
+                        k: 5
+                    });
+                    let rules = [];
+                    if (searchResult.found && Array.isArray(searchResult.found) && searchResult.found.length > 0) {
+                        rules = searchResult.found.map(r => {
+                            const alias = r.alias || 'Unnamed Rule';
+                            const trigger = r.applet || '';
+                            const code = r.python || '';
+                            return `## ${alias}\nTrigger: ${trigger}\nCode: ${code}`;
+                        });
+                        steps.push({ icon: '✓', text: `Retrieved ${rules.length} relevant rules (top score: ${searchResult.found[0].score?.toFixed(3)})` });
+                    } else if (searchResult.found && !Array.isArray(searchResult.found)) {
+                        const results = searchResult.results || [];
+                        rules = results.map(r => {
+                            const alias = r.alias || 'Unnamed Rule';
+                            const trigger = r.applet || '';
+                            const code = r.python || '';
+                            return `## ${alias}\nTrigger: ${trigger}\nCode: ${code}`;
+                        });
+                        if (rules.length) {
+                            steps.push({ icon: '✓', text: `Retrieved ${rules.length} relevant rules (top score: ${results[0].score?.toFixed(3)})` });
+                        } else {
+                            steps.push({ icon: '⚠', text: 'No matching rules found in corpus' });
+                        }
+                    } else {
+                        steps.push({ icon: '⚠', text: 'No matching rules found in corpus' });
+                    }
+                    return rules;
+                } catch (e) {
+                    steps.push({ icon: '⚠', text: 'Code retrieval failed, proceeding without RAG context...' });
+                    return [];
                 }
             } else {
-                steps.push({ icon: '⚠', text: 'No matching rules found in corpus' });
+                steps.push({ icon: '⚠', text: 'Enhanced TAP corpus not found' });
+                return [];
             }
-        } catch (e) {
-            steps.push({ icon: '⚠', text: 'Code retrieval failed, proceeding without RAG context...' });
-        }
-    } else {
-        steps.push({ icon: '⚠', text: 'Enhanced TAP corpus not found' });
-    }
+        })()
+    ]);
 
-    // Step 3: Compress retrieved rules
+    scenes = parallelResults[0].status === 'fulfilled' ? parallelResults[0].value : [];
+    retrievedRules = parallelResults[1].status === 'fulfilled' ? parallelResults[1].value : [];
+
+    // Step 3: Compress retrieved rules & Step 4: Semantic clustering (can run in parallel)
     let compressedContext = '';
     if (retrievedRules.length > 0) {
-        steps.push({ icon: '📦', text: `Compressing ${retrievedRules.length} rules via token compression...` });
-        try {
-            const compResult = await callHausRAGen('/compress', { rules: retrievedRules });
-            compressedContext = compResult.compressed?.map((r, i) => `Rule ${i + 1}: ${r}`).join('\n') || '';
-        } catch (e) {
-            compressedContext = retrievedRules.join('\n');
-        }
-    }
+        const compressionAndClusterResults = await Promise.allSettled([
+            // Compress rules
+            (async () => {
+                steps.push({ icon: '📦', text: `Compressing ${retrievedRules.length} rules via token compression...` });
+                try {
+                    const compResult = await callHausRAGen('/compress', { rules: retrievedRules });
+                    return compResult.compressed?.map((r, i) => `Rule ${i + 1}: ${r}`).join('\n') || '';
+                } catch (e) {
+                    return retrievedRules.join('\n');
+                }
+            })(),
 
-    // Step 4: Semantic clustering (optional enhancement)
-    try {
-        const codeList = retrievedRules.length > 0 ? retrievedRules : ['def dummy(): pass'];
-        await callHausRAGen('/semantic-cluster', { codes: codeList, k: 5 });
-        steps.push({ icon: '🧠', text: 'Semantic clustering complete' });
-    } catch (e) {
-        // Non-critical
+            // Semantic clustering
+            (async () => {
+                steps.push({ icon: '🧠', text: 'Performing semantic clustering...' });
+                try {
+                    const codeList = retrievedRules.length > 0 ? retrievedRules : ['def dummy(): pass'];
+                    await callHausRAGen('/semantic-cluster', { codes: codeList, k: 5 });
+                    steps.push({ icon: '✓', text: 'Semantic clustering complete' });
+                    return true;
+                } catch (e) {
+                    steps.push({ icon: '⚠', text: 'Semantic clustering skipped' });
+                    return false;
+                }
+            })()
+        ]);
+
+        compressedContext = compressionAndClusterResults[0].status === 'fulfilled'
+            ? compressionAndClusterResults[0].value
+            : retrievedRules.join('\n');
+
+        if (compressionAndClusterResults[1].status === 'fulfilled') {
+            steps.push({ icon: '✓', text: 'Semantic clustering complete' });
+        }
     }
 
     // Step 5: Build enriched prompt
