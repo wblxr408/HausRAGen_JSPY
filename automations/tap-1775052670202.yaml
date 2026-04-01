@@ -1,0 +1,38 @@
+alias: Weekday Morning Wake-up Routine
+description: Turns on kitchen and living room lights at 7 AM on weekdays and warms bedroom 2 if too cold.
+trigger:
+  - platform: time
+    at: "07:00:00"
+condition:
+  - condition: time
+    weekday:
+      - mon
+      - tue
+      - wed
+      - thu
+      - fri
+action:
+  - service: python_script.execute_automation
+    data:
+      script: |
+        def main():
+            logger.info("Starting Weekday Morning Wake-up Routine")
+            # 1. Turn on kitchen and living room lights
+            hass.services.call("light", "turn_on", {"entity_id": "light.kitchen_main"})
+            hass.services.call("light", "turn_on", {"entity_id": "light.living_room_main"})
+            # 2. Check bedroom 2 temperature and conditionally turn on AC
+            temp_state = hass.states.get("sensor.bedroom_temp")
+            if temp_state is not None and temp_state.state != "unavailable":
+                try:
+                    current_temp = float(temp_state.state)
+                    if current_temp < 18.0:
+                        logger.info(f"Bedroom 2 temperature is {current_temp}°C, turning on AC.")
+                        hass.services.call("switch", "turn_on", {"entity_id": "switch.bedroom2_ac"})
+                    else:
+                        logger.info(f"Bedroom 2 temperature is {current_temp}°C, no action needed.")
+                except ValueError:
+                    logger.error("Could not parse bedroom temperature.")
+            else:
+                logger.warning("Bedroom temperature sensor unavailable.")
+        main()
+mode: single

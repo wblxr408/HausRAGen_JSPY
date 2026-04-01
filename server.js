@@ -1700,6 +1700,226 @@ app.post('/api/confirm-action', (req, res) => {
 });
 
 // =========================================================
+//  Route: Deploy to Platform (IFTTT / Home Assistant)
+// =========================================================
+
+// Parse YAML to extract automation details
+function parseYamlAutomation(yamlCode) {
+    const result = {
+        alias: '',
+        trigger: null,
+        actions: []
+    };
+
+    try {
+        const aliasMatch = yamlCode.match(/^alias:\s*(.+)$/m);
+        if (aliasMatch) result.alias = aliasMatch[1].trim();
+
+        const triggerMatch = yamlCode.match(/trigger:([\s\S]*?)(?=^[^ ]|\naction:|$)/m);
+        if (triggerMatch) {
+            const platformMatch = triggerMatch[1].match(/platform:\s*(.+)/);
+            const entityMatch = triggerMatch[1].match(/entity_id:\s*(.+)/);
+            result.trigger = {
+                platform: platformMatch ? platformMatch[1].trim() : 'state',
+                entity_id: entityMatch ? entityMatch[1].trim() : ''
+            };
+        }
+    } catch (e) {
+        console.warn('Failed to parse YAML:', e.message);
+    }
+
+    return result;
+}
+
+app.post('/api/deploy-to-platform', async (req, res) => {
+    const { platform, tapCode, config } = req.body;
+
+    if (!platform) {
+        return res.status(400).json({ success: false, error: 'Platform is required' });
+    }
+    if (!tapCode) {
+        return res.status(400).json({ success: false, error: 'TAP code is required' });
+    }
+
+    try {
+        if (platform === 'ifttt') {
+            // IFTTT Webhooks deployment
+            const webhookKey = process.env.IFTTT_WEBHOOK_KEY || config?.iftttWebhookKey;
+            const eventName = process.env.IFTTT_EVENT_NAME || config?.iftttEventName || 'home_automation';
+
+            if (!webhookKey || webhookKey === 'your-ifttt-webhook-key') {
+                return res.json({
+                    success: false,
+                    error: 'IFTTT Webhook not configured. Please set IFTTT_WEBHOOK_KEY in .env file or configure in settings.',
+                    hint: 'Example: IFTTT_WEBHOOK_KEY=your_webhook_key_here'
+                });
+            }
+
+            const parsed = parseYamlAutomation(tapCode);
+            const webhookUrl = `https://maker.ifttt.com/trigger/${eventName}/with/key/${webhookKey}`;
+
+            try {
+                const response = await axios.post(webhookUrl, {
+                    value1: parsed.alias || 'Smart Automation',
+                    value2: JSON.stringify(parsed.trigger || {}),
+                    value3: tapCode
+                }, {
+                    timeout: 15000,
+                    // 确保不走代理
+                    proxy: false,
+                    // 明确使用 HTTPS
+                    baseURL: undefined
+                });
+
+                if (response.status === 200) {
+                    // Save the automation locally as well
+                    const autoDir = path.join(__dirname, 'automations', 'ifttt');
+                    if (!fs.existsSync(autoDir)) fs.mkdirSync(autoDir, { recursive: true });
+                    const filename = `ifttt-${Date.now()}.yaml`;
+                    fs.writeFileSync(path.join(autoDir, filename), tapCode, 'utf8');
+
+                    return res.json({
+                        success: true,
+                        message: `Successfully deployed to IFTTT! Event "${eventName}" triggered.`,
+                        platform: 'ifttt',
+                        filename,
+                        details: { eventName, automationName: parsed.alias }
+                    });
+                }
+            } catch (iftttError) {
+                console.error('IFTTT error:', iftttError.message);
+                if (iftttError.code === 'ECONNREFUSED' || iftttError.code === 'ENOTFOUND') {
+                    return res.json({
+                        success: false,
+                        error: 'Cannot connect to IFTTT. Please check your internet connection.',
+                        hint: 'Make sure IFTTT_WEBHOOK_KEY is correctly set and you can access maker.ifttt.com'
+                    });
+                }
+                if (iftttError.response?.status === 404) {
+                    return res.json({
+                        success: false,
+                        error: `IFTTT event "${eventName}" not found. Please create the IFTTT applet first.`,
+                        hint: 'Go to ifttt.com, create a new applet with the Webhook trigger and your desired action.'
+                    });
+                }
+                if (iftttError.response?.status === 429) {
+                    return res.json({
+                        success: false,
+                        error: 'IFTTT rate limit exceeded. Please wait a moment and try again.',
+                        hint: 'IFTTT has rate limits on free accounts. Consider upgrading or waiting between requests.'
+                    });
+                }
+                throw iftttError;
+            }
+
+        } else if (platform === 'homeassistant') {
+            // Home Assistant API deployment
+            const haUrl = process.env.HA_URL || config?.haUrl;
+            const haToken = process.env.HA_LONG_LIVED_ACCESS_TOKEN || config?.haToken;
+
+            if (!haUrl || !haToken || haToken === 'your-ha-token') {
+                return res.json({
+                    success: false,
+                    error: 'Home Assistant not configured. Please set HA_URL and HA_LONG_LIVED_ACCESS_TOKEN in .env file.',
+                    hint: 'Example: HA_URL=http://192.168.1.100:8123\nHA_LONG_LIVED_ACCESS_TOKEN=your_long_lived_access_token'
+                });
+            }
+
+            const parsed = parseYamlAutomation(tapCode);
+
+            try {
+                // Create automation using Home Assistant API
+                const automationPayload = {
+                    alias: parsed.alias || `Auto ${Date.now()}`,
+                    trigger: parsed.trigger || [{ platform: 'state', entity_id: 'sun.sun', state: 'below_horizon' }],
+                    action: [{
+                        service: 'python_script.execute_automation',
+                        data: { script: tapCode }
+                    }]
+                };
+
+                const response = await axios.post(
+                    `${haUrl}/api/config/automation/config/${Date.now()}`,
+                    automationPayload,
+                    {
+                        headers: {
+                            'Authorization': `Bearer ${haToken}`,
+                            'Content-Type': 'application/json'
+                        },
+                        timeout: 10000
+                    }
+                );
+
+                if (response.status === 200 || response.status === 201) {
+                    // Save locally as well
+                    const autoDir = path.join(__dirname, 'automations', 'homeassistant');
+                    if (!fs.existsSync(autoDir)) fs.mkdirSync(autoDir, { recursive: true });
+                    const filename = `ha-${Date.now()}.yaml`;
+                    fs.writeFileSync(path.join(autoDir, filename), tapCode, 'utf8');
+
+                    return res.json({
+                        success: true,
+                        message: `Successfully deployed to Home Assistant! Automation "${parsed.alias}" is now active.`,
+                        platform: 'homeassistant',
+                        filename,
+                        details: { automationName: parsed.alias }
+                    });
+                }
+            } catch (haError) {
+                if (haError.response?.status === 401) {
+                    return res.json({
+                        success: false,
+                        error: 'Home Assistant authentication failed. Please check your access token.',
+                        hint: 'Generate a Long-Lived Access Token in Home Assistant: Profile → Long-Lived Access Tokens'
+                    });
+                }
+                if (haError.response?.status === 404) {
+                    return res.json({
+                        success: false,
+                        error: 'Home Assistant API not found. Please check your HA_URL.',
+                        hint: 'Make sure Home Assistant is running and the URL is correct (e.g., http://192.168.1.100:8123)'
+                    });
+                }
+                throw haError;
+            }
+
+        } else if (platform === 'download') {
+            // Download as file
+            const parsed = parseYamlAutomation(tapCode);
+            const filename = `${parsed.alias?.replace(/[^a-z0-9]/gi, '_') || 'automation'}-${Date.now()}.yaml`;
+
+            const autoDir = path.join(__dirname, 'automations');
+            if (!fs.existsSync(autoDir)) fs.mkdirSync(autoDir, { recursive: true });
+            const filePath = path.join(autoDir, filename);
+            fs.writeFileSync(filePath, tapCode, 'utf8');
+
+            return res.json({
+                success: true,
+                message: `Automation saved as ${filename}`,
+                platform: 'download',
+                filename,
+                downloadUrl: `/automations/${filename}`
+            });
+
+        } else {
+            return res.status(400).json({
+                success: false,
+                error: `Unknown platform: ${platform}. Supported platforms: ifttt, homeassistant, download`
+            });
+        }
+    } catch (error) {
+        console.error(`Deploy to ${platform} error:`, error.message);
+        return res.status(500).json({
+            success: false,
+            error: `Deployment failed: ${error.message}`
+        });
+    }
+});
+
+// Serve automation files for download
+app.use('/automations', express.static(path.join(__dirname, 'automations')));
+
+// =========================================================
 //  Static Files & Error Handling
 // =========================================================
 

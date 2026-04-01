@@ -1971,33 +1971,43 @@ body {
 
 .action-btn {
     border-radius: 999px !important;
-    padding: 11px 18px !important;
-    font-weight: 700 !important;
-    border: 1px solid rgba(0,0,0,0.10) !important;
-    background: rgba(255,255,255,0.65) !important;
-    color: rgba(0,0,0,0.85) !important;
+    padding: 11px 8px !important;
+    font-weight: 600 !important;
+    border: 1px solid rgba(0, 0, 0, 0.10) !important;
+    background: rgba(255, 255, 255, 0.65) !important;
+    color: rgba(0, 0, 0, 0.85) !important;
     box-shadow: none !important;
+    font-size: 12px !important;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
 }
 
-.action-btn:hover {
+.action-btn:hover:not(:disabled) {
     transform: translateY(-1px) !important;
-    background: rgba(255,255,255,0.85) !important;
-    border-color: rgba(0,0,0,0.16) !important;
+    background: rgba(255, 255, 255, 0.85) !important;
+    border-color: rgba(0, 0, 0, 0.16) !important;
+}
+
+.action-btn:disabled {
+    opacity: 0.5 !important;
+    cursor: not-allowed !important;
+    transform: none !important;
 }
 
 .btn-success {
-    background: rgba(0,0,0,0.92) !important;
+    background: rgba(0, 0, 0, 0.92) !important;
     color: #fff !important;
-    border: 1px solid rgba(0,0,0,0.85) !important;
+    border: 1px solid rgba(0, 0, 0, 0.85) !important;
 }
 
-.btn-success:hover {
-    background: rgba(0,0,0,0.98) !important;
+.btn-success:hover:not(:disabled) {
+    background: rgba(0, 0, 0, 0.98) !important;
 }
 
 .btn-warning {
-    background: rgba(255,255,255,0.65) !important;
-    color: rgba(0,0,0,0.85) !important;
+    background: rgba(255, 255, 255, 0.65) !important;
+    color: rgba(0, 0, 0, 0.85) !important;
 }
 
 .btn-cancel {
@@ -2010,12 +2020,79 @@ body {
     background: rgba(220,38,38,0.06) !important;
 }
 
-/* Button loading state */
-.action-btn:disabled,
-.action-btn.btn-loading {
-    opacity: 0.6 !important;
+/* All Action Buttons Grid - 2 rows x 3 columns */
+.all-action-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.action-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+}
+
+/* Unified action/deploy button style */
+.action-btn {
+    border-radius: 999px !important;
+    padding: 11px 8px !important;
+    font-weight: 600 !important;
+    border: 1px solid rgba(0, 0, 0, 0.10) !important;
+    background: rgba(255, 255, 255, 0.65) !important;
+    color: rgba(0, 0, 0, 0.85) !important;
+    box-shadow: none !important;
+    font-size: 12px !important;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.action-btn:hover:not(:disabled) {
+    transform: translateY(-1px) !important;
+    background: rgba(255, 255, 255, 0.85) !important;
+    border-color: rgba(0, 0, 0, 0.16) !important;
+}
+
+.action-btn:disabled {
+    opacity: 0.5 !important;
     cursor: not-allowed !important;
     transform: none !important;
+}
+
+.btn-success {
+    background: rgba(0, 0, 0, 0.92) !important;
+    color: #fff !important;
+    border: 1px solid rgba(0, 0, 0, 0.85) !important;
+}
+
+.btn-success:hover:not(:disabled) {
+    background: rgba(0, 0, 0, 0.98) !important;
+}
+
+.btn-warning {
+    background: rgba(255, 255, 255, 0.65) !important;
+    color: rgba(0, 0, 0, 0.85) !important;
+}
+
+.btn-cancel {
+    background: rgba(255, 255, 255, 0.65) !important;
+    color: rgba(220, 38, 38, 0.85) !important;
+    border-color: rgba(220, 38, 38, 0.20) !important;
+}
+
+.btn-cancel:hover:not(:disabled) {
+    background: rgba(220, 38, 38, 0.06) !important;
+}
+
+/* Deploy buttons match the same style */
+.btn-deploy {
+    background: rgba(255, 255, 255, 0.65) !important;
+}
+
+.btn-deploy:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.85) !important;
 }
 
 /* Scroll to latest message hint */
@@ -2748,7 +2825,7 @@ select {
     /** Remember last provider the user applied (API) or selected in the header; restored on reload if still configured. */
     const HAUSRAGEN_LAST_AI_PROVIDER_KEY = 'hausragenLastAiProvider';
 
-    const MessageItem = React.memo(function MessageItem({ message, onConfirm, confirmingId }) {
+    const MessageItem = React.memo(function MessageItem({ message, onConfirm, onDeploy, confirmingId }) {
         if (message.role === 'user') {
             return (
                 <div className="user-message">
@@ -2878,28 +2955,61 @@ select {
                         )}
 
                         <div className="confirmation-text">Does this look right?</div>
-                        <div className="action-buttons">
-                            <button
-                                className={`action-btn btn-success ${confirmingId ? 'btn-loading' : ''}`}
-                                disabled={!!confirmingId}
-                                onClick={() => onConfirm(message, 'approve')}
-                            >
-                                {confirmingId ? 'Processing...' : 'Looks Good!'}
-                            </button>
-                            <button
-                                className="action-btn btn-warning"
-                                disabled={!!confirmingId}
-                                onClick={() => onConfirm(message, 'modify')}
-                            >
-                                Make a Change
-                            </button>
-                            <button
-                                className="action-btn btn-cancel"
-                                disabled={!!confirmingId}
-                                onClick={() => onConfirm(message, 'cancel')}
-                            >
-                                Cancel
-                            </button>
+
+                        {/* All action buttons in 2 rows x 3 columns grid */}
+                        <div className="all-action-buttons">
+                            {/* Row 1 */}
+                            <div className="action-row">
+                                <button
+                                    className="action-btn btn-success"
+                                    disabled={!!confirmingId}
+                                    onClick={() => onConfirm(message, 'approve')}
+                                >
+                                    Looks Good!
+                                </button>
+                                <button
+                                    className="action-btn btn-warning"
+                                    disabled={!!confirmingId}
+                                    onClick={() => onConfirm(message, 'modify')}
+                                >
+                                    Make a Change
+                                </button>
+                                <button
+                                    className="action-btn btn-cancel"
+                                    disabled={!!confirmingId}
+                                    onClick={() => onConfirm(message, 'cancel')}
+                                >
+                                    Cancel
+                                </button>
+                            </div>
+
+                            {/* Row 2 - Deploy options */}
+                            <div className="action-row">
+                                <button
+                                    className="action-btn btn-deploy"
+                                    disabled={!!confirmingId}
+                                    onClick={() => onDeploy(message, 'ifttt')}
+                                    title="Deploy to IFTTT"
+                                >
+                                    {confirmingId === 'deploy_ifttt' ? '⚡ Deploying...' : '⚡ IFTTT'}
+                                </button>
+                                <button
+                                    className="action-btn btn-deploy"
+                                    disabled={!!confirmingId}
+                                    onClick={() => onDeploy(message, 'homeassistant')}
+                                    title="Deploy to Home Assistant"
+                                >
+                                    {confirmingId === 'deploy_homeassistant' ? '🏠 Deploying...' : '🏠 Home Assistant'}
+                                </button>
+                                <button
+                                    className="action-btn btn-deploy"
+                                    disabled={!!confirmingId}
+                                    onClick={() => onDeploy(message, 'download')}
+                                    title="Download as YAML file"
+                                >
+                                    {confirmingId === 'deploy_download' ? '📥 Preparing...' : '📥 Download'}
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -3912,6 +4022,68 @@ select {
             }
         };
 
+        // Deploy TAP code to external platforms (IFTTT / Home Assistant)
+        const handleDeploy = async (message, platform) => {
+            const targetMessage = message && typeof message === 'object'
+                ? message
+                : messages.find((msg) => msg.id === message);
+            if (!targetMessage) {
+                showNotice('error', 'Target message not found.');
+                return;
+            }
+
+            const msgId = targetMessage.id || 'unknown';
+            const deployKey = `deploy_${msgId}`;
+            if (confirmingMessageId === deployKey) {
+                return;
+            }
+            setConfirmingMessageId(deployKey);
+
+            const platformNames = {
+                ifttt: 'IFTTT',
+                homeassistant: 'Home Assistant',
+                download: 'Download'
+            };
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/deploy-to-platform`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        platform: platform,
+                        tapCode: targetMessage.tapCode
+                    }),
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    showNotice('success', data.message);
+                    // If download, trigger file download
+                    if (platform === 'download' && data.downloadUrl) {
+                        const link = document.createElement('a');
+                        link.href = `${API_BASE_URL}${data.downloadUrl}`;
+                        link.download = data.filename || 'automation.yaml';
+                        document.body.appendChild(link);
+                        link.click();
+                        document.body.removeChild(link);
+                    }
+                } else {
+                    showNotice('error', data.error || `Failed to deploy to ${platformNames[platform]}`);
+                    if (data.hint) {
+                        showNotice('info', data.hint);
+                    }
+                }
+            } catch (error) {
+                console.error('Error deploying:', error);
+                showNotice('error', `Deployment failed: ${error.message}`);
+            } finally {
+                setConfirmingMessageId(null);
+            }
+        };
+
         //根据设备类型返回对应的emoji图标
         const getDeviceIcon = (type) => {
             const icons = {
@@ -4441,6 +4613,7 @@ select {
                                         key={message.id || index}
                                         message={message}
                                         onConfirm={handleConfirm}
+                                        onDeploy={handleDeploy}
                                         confirmingId={confirmingMessageId === message.id ? confirmingMessageId : null}
                                     />
                                 ))}
